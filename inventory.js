@@ -22,14 +22,21 @@
     scroll: '<path d="M6 4h11a2 2 0 010 4H8"/><path d="M6 4a2 2 0 000 4h2v12h10a2 2 0 000-4H8V4"/><path d="M10 11h6M10 14h4"/>',
     coin: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h5M9.5 14h5"/>',
     crown: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/><path d="M5 19h14"/>',
-    key: '<circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/>'
+    key: '<circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M17 17l2-2M14 14l2-2"/>',
+    cloak: '<path d="M12 3c4 2 7 5 7 10v7H5v-7c0-5 3-8 7-10z"/><path d="M9 4l3 6 3-6"/><path d="M12 10v10"/>',
+    bow: '<path d="M5 3c8 3 8 15 0 18"/><path d="M5 3l14 9-14 9"/><path d="M5 12h15"/><path d="M17 9l3 3-3 3"/>',
+    staff: '<path d="M7 21L16 5"/><circle cx="17.5" cy="3.5" r="2.5"/><path d="M9 17l3 2M11 13l3 2"/>',
+    daggers: '<path d="M6 18L16 4l2 2L8 20z"/><path d="M6 4l10 14-2 2L4 6z"/><path d="M10 18l-2 2M14 6l2-2"/>'
   };
 
   const ICON_MAP = {
     rusty_blade: 'sword', iron_longsword: 'sword', wardens_edge: 'greatsword', emberfang: 'axe', voidreaver: 'greatsword',
+    hunting_bow: 'bow', ash_staff: 'staff', twin_daggers: 'daggers',
     traveler_coat: 'robe', leather_vest: 'armor', warden_plate: 'armor', ember_mail: 'armor', void_aegis: 'shield',
     wolf_fang: 'fang', sigil_embers: 'amulet', heart_void: 'skull',
     potion_hp: 'flask', potion_mp: 'flask', elixir: 'elixir', rune_shard: 'gem', ash_relic: 'gem',
+    leather_cap: 'helm', iron_helm: 'helm', ember_helm: 'helm', void_crown: 'crown',
+    worn_cloak: 'cloak', forest_cloak: 'cloak', ember_cloak: 'cloak', void_mantle: 'cloak',
     forest_amber: 'gem', grave_iron: 'gem', frost_crystal: 'gem', ember_core: 'gem', void_dust: 'gem', sky_marble: 'gem'
   };
 
@@ -37,32 +44,58 @@
     rusty_blade: {
       id: 'rusty_blade', name: 'Rusted Shortsword', kind: 'weapon', slot: 'weapon', rarity: 'common', price: 30,
       desc: 'Pitted, notched, and older than the village well. It has kept a dozen watchmen alive.',
+      wclass: 'sword',
       stats: { atk: 3 },
       attrs: { str: 1 }
     },
     iron_longsword: {
       id: 'iron_longsword', name: 'Iron Longsword', kind: 'weapon', slot: 'weapon', rarity: 'fine', price: 130,
       desc: 'Brann’s best work in years. Balanced, honest steel for an honest blade.',
+      wclass: 'sword',
       stats: { atk: 8 },
       attrs: { str: 2, per: 1 }
     },
     wardens_edge: {
       id: 'wardens_edge', name: "Warden's Edge", kind: 'weapon', slot: 'weapon', rarity: 'rare', price: 340,
       desc: 'Taken from the Hollow Warden. The runes along the fuller still remember the light.',
+      wclass: 'greatsword',
       stats: { atk: 15, crit: 0.04 },
       attrs: { str: 3, vit: 2, per: 1 }
     },
     emberfang: {
       id: 'emberfang', name: 'Emberfang', kind: 'weapon', slot: 'weapon', rarity: 'epic', price: 720,
       desc: 'Forged in the Cinder Crypt. The blade runs warm even in deep winter.',
+      wclass: 'axe',
       stats: { atk: 22, crit: 0.06 },
       attrs: { str: 4, agi: 2, int: 2 }
     },
     voidreaver: {
       id: 'voidreaver', name: 'Voidreaver', kind: 'weapon', slot: 'weapon', rarity: 'legend', price: 1400,
       desc: 'A sword made from the silence between stars. It cuts what should not be cuttable.',
+      wclass: 'greatsword',
       stats: { atk: 32, crit: 0.1 },
       attrs: { str: 5, agi: 4, per: 4 }
+    },
+    hunting_bow: {
+      id: 'hunting_bow', name: 'Hunting Bow', kind: 'weapon', slot: 'weapon', rarity: 'fine', price: 125,
+      desc: 'Ash and sinew, drawn a thousand times in the Whisperwood. It asks for patience, not strength.',
+      wclass: 'bow',
+      stats: { atk: 7, crit: 0.02 },
+      attrs: { agi: 2, per: 1 }
+    },
+    ash_staff: {
+      id: 'ash_staff', name: 'Ashwood Staff', kind: 'weapon', slot: 'weapon', rarity: 'fine', price: 130,
+      desc: 'A staff of grey ash with a rune burnt into the crown. The rune is still warm.',
+      wclass: 'staff',
+      stats: { atk: 6, mp: 14 },
+      attrs: { int: 3, spi: 1 }
+    },
+    twin_daggers: {
+      id: 'twin_daggers', name: 'Twin Daggers', kind: 'weapon', slot: 'weapon', rarity: 'fine', price: 120,
+      desc: 'A matched pair, short and wicked. Made for the space between two heartbeats.',
+      wclass: 'daggers',
+      stats: { atk: 6, crit: 0.05 },
+      attrs: { agi: 2, per: 1 }
     },
     traveler_coat: {
       id: 'traveler_coat', name: "Traveler's Coat", kind: 'armor', slot: 'armor', rarity: 'common', price: 25,
@@ -93,6 +126,54 @@
       desc: 'A mantle of night sky. Arrows seem to forget it is there.',
       stats: { def: 24, hp: 190 },
       attrs: { vit: 7, agi: 2, spi: 3 }
+    },
+    leather_cap: {
+      id: 'leather_cap', name: 'Leather Cap', kind: 'helmet', slot: 'helmet', rarity: 'common', price: 40,
+      desc: 'Boiled leather over a wooden frame. It will not stop a maul, but it stops the rain.',
+      stats: { def: 1, hp: 8 },
+      attrs: { vit: 1 }
+    },
+    iron_helm: {
+      id: 'iron_helm', name: 'Iron Helm', kind: 'helmet', slot: 'helmet', rarity: 'fine', price: 150,
+      desc: 'A plain soldier’s helm. Dented twice, and both times the head beneath it was grateful.',
+      stats: { def: 3, hp: 16 },
+      attrs: { vit: 1, str: 1 }
+    },
+    ember_helm: {
+      id: 'ember_helm', name: 'Emberforged Helm', kind: 'helmet', slot: 'helmet', rarity: 'rare', price: 380,
+      desc: 'Forged with a horn of the Cinder Crypt’s beasts. The metal still remembers the heat.',
+      stats: { def: 5, hp: 26 },
+      attrs: { vit: 2, str: 1 }
+    },
+    void_crown: {
+      id: 'void_crown', name: 'Crown of the Silent Void', kind: 'helmet', slot: 'helmet', rarity: 'legend', price: 0,
+      desc: 'A circlet of night that never touches the brow. Thoughts arrive quieter beneath it.',
+      stats: { def: 7, hp: 34, crit: 0.03 },
+      attrs: { int: 3, spi: 2 }
+    },
+    worn_cloak: {
+      id: 'worn_cloak', name: 'Worn Cloak', kind: 'cloak', slot: 'cloak', rarity: 'common', price: 35,
+      desc: 'Heavy wool, patched at the hem. It keeps the wind off, and that is enough.',
+      stats: { def: 1, mp: 4 },
+      attrs: { vit: 1 }
+    },
+    forest_cloak: {
+      id: 'forest_cloak', name: 'Whisperwood Cloak', kind: 'cloak', slot: 'cloak', rarity: 'fine', price: 140,
+      desc: 'Woven from moss-dyed wool. Hunters swear the trees lean in to listen when it is worn.',
+      stats: { def: 2, hp: 12 },
+      attrs: { agi: 1, per: 1 }
+    },
+    ember_cloak: {
+      id: 'ember_cloak', name: 'Cinder Cloak', kind: 'cloak', slot: 'cloak', rarity: 'rare', price: 360,
+      desc: 'Charred at the edges, warm to the touch. Ash never quite settles on it.',
+      stats: { def: 4, hp: 22, mp: 8 },
+      attrs: { vit: 2, int: 1 }
+    },
+    void_mantle: {
+      id: 'void_mantle', name: 'Mantle of the Void', kind: 'cloak', slot: 'cloak', rarity: 'legend', price: 0,
+      desc: 'It casts no shadow of its own. The fabric drinks the light and gives back a colder one.',
+      stats: { def: 6, hp: 28, mp: 16 },
+      attrs: { spi: 2, int: 2 }
     },
     wolf_fang: {
       id: 'wolf_fang', name: 'Wolf-Fang Charm', kind: 'trinket', slot: 'trinket', rarity: 'fine', price: 95,
@@ -163,6 +244,16 @@
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" class="${cls || ''}">${body}</svg>`;
   }
 
+  const WEAPON_STYLES = {
+    sword: { look: 'warrior', label: 'Blade', ranged: false, cd: 0.36, mult: 1, scale: 'physical', dmgType: 'physical', arc: 46, reach: 34 },
+    greatsword: { look: 'warrior', label: 'Greatblade', ranged: false, cd: 0.5, mult: 1.28, scale: 'physical', dmgType: 'physical', arc: 58, reach: 40 },
+    axe: { look: 'warrior', label: 'Axe', ranged: false, cd: 0.5, mult: 1.3, scale: 'physical', dmgType: 'physical', arc: 56, reach: 36 },
+    daggers: { look: 'assassin', label: 'Daggers', ranged: false, cd: 0.26, mult: 0.82, scale: 'physical', dmgType: 'physical', arc: 38, reach: 28 },
+    bow: { look: 'ranger', label: 'Bow', ranged: true, cd: 0.44, mult: 0.72, scale: 'physical', dmgType: 'physical', range: 560, speed: 760, tint: 0xffe3ad },
+    staff: { look: 'mage', label: 'Staff', ranged: true, cd: 0.55, mult: 1, scale: 'magic', dmgType: 'arcane', range: 520, speed: 520, tint: 0xb28cf5 }
+  };
+  const BARE_HANDS = { look: 'warrior', label: 'Bare hands', ranged: false, cd: 0.4, mult: 0.8, scale: 'physical', dmgType: 'physical', arc: 40, reach: 30 };
+
   const items = {
     DB: ITEMS,
     get(id) { return ITEMS[id] || null; },
@@ -173,6 +264,29 @@
       return it ? 'r-' + it.rarity : 'r-common';
     },
     price(id) { const it = ITEMS[id]; return it ? it.price : 0; },
+    /* What the equipped weapon does to your basic attack. A blade swings,
+       a bow looses arrows, a staff throws arcane bolts, daggers strike fast
+       and light. With no weapon you still fight, just badly. */
+    weaponStyle(id) {
+      const it = ITEMS[id];
+      if (!it || it.kind !== 'weapon') return Object.assign({ id: null, kind: null }, BARE_HANDS);
+      const kind = it.wclass || 'sword';
+      const base = WEAPON_STYLES[kind] || WEAPON_STYLES.sword;
+      return Object.assign({ id: it.id, kind, name: it.name }, base);
+    },
+    equippedStyle(state) {
+      const eq = (state && state.player && state.player.equip) || {};
+      return this.weaponStyle(eq.weapon);
+    },
+    archetype(state) {
+      return this.equippedStyle(state).look || 'warrior';
+    },
+    archetypeName(state) {
+      const names = { warrior: 'Wanderer', mage: 'Spellcaster', assassin: 'Shadow', ranger: 'Hunter' };
+      const p = this.equippedStyle(state);
+      if (!p.id) return 'Wanderer';
+      return names[p.look] || 'Wanderer';
+    },
 
     add(inv, id, qty) {
       if (!ITEMS[id]) return false;

@@ -9,7 +9,7 @@
       aura: [0x9b86ff, 0xff8a4c],
       hp: 880, atk: 24, speed: 76, aggro: 900, range: 86, windup: 0.72, armor: 4,
       xp: 520, gold: [120, 170], tex: 'b_warden', body: [52, 32], bodyOff: [26, 56],
-      barY: 108, scale: 1, loot: [{ id: 'potion_hp', chance: 1 }, { id: 'rune_shard', chance: 1 }]
+      barY: 108, scale: 1, loot: [{ id: 'potion_hp', chance: 1 }, { id: 'rune_shard', chance: 1 }, { id: 'twin_daggers', chance: 0.45 }]
     },
     emberlord: {
       id: 'emberlord', name: 'The Dead King', tag: 'crypt', boss: true, pattern: 'emberlord', dmgType: 'fire',
@@ -17,7 +17,7 @@
       aura: [0xff8a4c, 0xffd166],
       hp: 1950, atk: 34, speed: 68, aggro: 950, range: 98, windup: 0.8, armor: 7,
       xp: 1150, gold: [260, 340], tex: 'b_emberlord', body: [54, 34], bodyOff: [27, 58],
-      barY: 116, scale: 1, loot: [{ id: 'elixir', chance: 1 }, { id: 'ash_relic', chance: 1 }]
+      barY: 116, scale: 1, loot: [{ id: 'elixir', chance: 1 }, { id: 'ash_relic', chance: 1 }, { id: 'ash_staff', chance: 0.45 }]
     },
     void_sovereign: {
       id: 'void_sovereign', name: 'The Abyss Keeper', tag: 'void', boss: true, pattern: 'sovereign', dmgType: 'shadow',
@@ -33,7 +33,7 @@
       aura: [0x8fd8ff, 0xe8fbff], castTint: 0x8fd8ff, tint: 0x9fd8ff,
       hp: 5200, atk: 50, speed: 80, aggro: 1100, range: 100, windup: 0.7, armor: 12,
       xp: 4000, gold: [800, 1100], tex: 'b_sovereign', body: [56, 34], bodyOff: [28, 64],
-      barY: 124, scale: 1.08, loot: [{ id: 'elixir', chance: 1 }, { id: 'rune_shard', chance: 1 }]
+      barY: 124, scale: 1.08, loot: [{ id: 'elixir', chance: 1 }, { id: 'rune_shard', chance: 1 }, { id: 'hunting_bow', chance: 0.45 }]
     },
     ashen_dragon: {
       id: 'ashen_dragon', name: 'The Ashen Dragon', tag: 'fire', boss: true, pattern: 'emberlord', dmgType: 'fire',

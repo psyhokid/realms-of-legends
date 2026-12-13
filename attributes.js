@@ -79,7 +79,7 @@
   function gear(state) {
     const out = blank();
     const eq = state && state.player ? state.player.equip || {} : {};
-    ['weapon', 'armor', 'trinket'].forEach((slot) => {
+    ['weapon', 'armor', 'helmet', 'cloak', 'trinket'].forEach((slot) => {
       const item = ROL.items && ROL.items.get ? ROL.items.get(eq[slot]) : null;
       if (!item || !item.attrs) return;
       ATTRS.forEach((a) => {

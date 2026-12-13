@@ -50,14 +50,60 @@
   const byId = {};
   Object.values(ULTIMATES).forEach((u) => { byId[u.id] = u; });
 
+  /* Ultimates are no longer handed out by class. They are found in the world:
+     the first time a great enemy falls, its signature art is yours to keep.
+     One ultimate slot means only one of them can ever be carried at a time. */
+  const BOSS_DROPS = {
+    hollow_warden: 'wrath_of_mountains',
+    emberlord: 'crown_of_cinders',
+    void_sovereign: 'thousand_shadows',
+    frost_lord: 'rain_of_the_hunt'
+  };
+
   ROL.ultimates = {
     DB: ULTIMATES,
+    BOSS_DROPS,
     list() { return Object.values(ULTIMATES).slice(); },
     get(id) { return byId[id] || null; },
-    forClass(classId) { return ULTIMATES[classId] || ULTIMATES.warrior; },
-    forState(state) {
-      const id = state && state.player ? state.player.class : null;
-      return this.forClass(id);
+    owned(state) {
+      const taught = (state && state.player && state.player.taught) || [];
+      return taught.map((id) => byId[id]).filter(Boolean);
+    },
+    isOwned(state, id) {
+      const p = state && state.player;
+      return !!(p && (p.taught || []).includes(id) && byId[id]);
+    },
+    equipped(state) {
+      const p = state && state.player;
+      if (!p || !p.ultimate) return null;
+      if (!(p.taught || []).includes(p.ultimate)) return null;
+      return byId[p.ultimate] || null;
+    },
+    forState(state) { return this.equipped(state); },
+    equip(state, id) {
+      const p = state && state.player;
+      if (!p) return false;
+      if (!id) { p.ultimate = null; return true; }
+      if (!this.isOwned(state, id)) return false;
+      p.ultimate = id;
+      return true;
+    },
+    grant(state, id) {
+      const p = state && state.player;
+      const u = byId[id];
+      if (!p || !u) return null;
+      p.taught = p.taught || [];
+      const fresh = !p.taught.includes(id);
+      if (fresh) p.taught.push(id);
+      if (fresh && !p.ultimate) p.ultimate = id;
+      return { ult: u, fresh };
+    },
+    grantForBoss(state, bossId) {
+      const mapped = BOSS_DROPS[bossId];
+      if (mapped && !this.isOwned(state, mapped)) return this.grant(state, mapped);
+      const pool = this.list().filter((u) => !this.isOwned(state, u.id));
+      if (!pool.length) return null;
+      return this.grant(state, pool[Math.floor(Math.random() * pool.length)].id);
     }
   };
 })();

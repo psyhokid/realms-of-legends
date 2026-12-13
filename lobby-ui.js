@@ -26,6 +26,7 @@
 
   const CITY_STOCK = [
     'potion_hp', 'potion_mp', 'elixir', 'traveler_coat', 'leather_vest', 'iron_longsword', 'wolf_fang',
+    'hunting_bow', 'ash_staff', 'twin_daggers',
     'warden_plate', 'ember_mail', 'emberfang', 'void_aegis', 'voidreaver'
   ];
 
@@ -115,7 +116,7 @@
       </div>`;
       if (view === 'common') return this.trainerCommonArts(ui, st, tabs);
 
-      const treeId = ROL.skills.tree(ui.skillTree) ? ui.skillTree : (st.player.class || 'warrior');
+      const treeId = ROL.skills.tree(ui.skillTree) ? ui.skillTree : 'warrior';
       const tree = ROL.skills.tree(treeId) || ROL.skills.TREES[0];
       const points = ROL.skills.skillPoints(st);
       const spent = ROL.skills.skillSpent(st);
@@ -124,11 +125,11 @@
       const sp = (n) => (n === 1 ? '1 skill point' : n + ' skill points');
 
       const treeTabs = ROL.skills.TREES.map((t) => {
-        const cls = ROL.classes.get(t.id);
+        const rootNode = ROL.skills.node(t.branches[0].nodes[0]);
         const learned = t.branches.reduce((sum, b) => sum + b.nodes.filter((id) => ROL.skills.isUnlocked(st, id)).length, 0);
         const nodes = t.branches.reduce((sum, b) => sum + b.nodes.length, 0);
         return `<button class="tree-tab ${t.id === tree.id ? 'is-on' : ''}" data-act="skill-tree" data-tree="${t.id}">
-          <span class="tree-tab-icon"><svg viewBox="0 0 24 24">${cls ? cls.icon : ''}</svg></span>
+          <span class="tree-tab-icon"><svg viewBox="0 0 24 24">${rootNode ? rootNode.icon : ''}</svg></span>
           <span><b>${t.name}</b><em>${learned} of ${nodes}</em></span>
         </button>`;
       }).join('');
@@ -189,12 +190,18 @@
           <select data-skill-slot="${i}" aria-label="Active slot ${i + 1}"><option value="">— Empty —</option>${sel || options}</select>
         </label>`;
       }).join('');
-      const ult = ROL.ultimates ? ROL.ultimates.forState(st) : null;
-      const ultCard = ult ? `<section class="ultimate-loadout">
-          <div class="ultimate-loadout-icon" style="--ult:#${(ult.color || 0xe3b667).toString(16).padStart(6, '0')}"><svg viewBox="0 0 24 24">${ult.icon}</svg></div>
-          <div class="ultimate-loadout-copy"><span>Class ultimate</span><h3>${ult.name}</h3><p>${ult.desc}</p></div>
-          <div class="ultimate-loadout-meta"><b>Q</b><span>${ult.mana} MP · ${ult.cd}s</span></div>
-        </section>` : '';
+      const ult = ROL.ultimates ? ROL.ultimates.equipped(st) : null;
+      const ultsOwned = ROL.ultimates ? ROL.ultimates.owned(st) : [];
+      const ultOptions = ultsOwned.map((u) => `<option value="${u.id}" ${ult && u.id === ult.id ? 'selected' : ''}>${u.name}</option>`).join('');
+      const ultCard = `<section class="ultimate-loadout">
+          <div class="ultimate-loadout-icon" style="--ult:#${ult ? (ult.color || 0xe3b667).toString(16).padStart(6, '0') : '5a5f6a'}"><svg viewBox="0 0 24 24">${ult ? ult.icon : '<path d="M12 3v18M5 8h14M7 21h10"/>'}</svg></div>
+          <div class="ultimate-loadout-copy"><span>Ultimate slot</span><h3>${ult ? ult.name : 'Nothing learned yet'}</h3><p>${ult ? ult.desc : 'Great enemies teach signature arts. Only one ultimate can ever be carried.'}</p></div>
+          <div class="ultimate-loadout-meta"><b>Q</b>
+            <select class="ult-select" data-ultimate-slot aria-label="Ultimate slot">
+              <option value="">— None —</option>${ultOptions}
+            </select>
+          </div>
+        </section>`;
 
       const resetButton = spent > 0
         ? `<button class="btn btn-sm btn-ghost" data-act="reset-skill-tree">Change learned arts · 150 gold</button>`
@@ -208,7 +215,7 @@
         </div>` : '';
 
       return ui.head('Hall of Arts', 'Veya Starweave', goldLine(st)) +
-        `<p class="dialog-text" style="min-height:0;font-size:16px">Every calling may borrow from every other. Four trees stand open to all, and no class bars the road. Strong arts ask for attributes and skill points.</p>
+        `<p class="dialog-text" style="min-height:0;font-size:16px">Every art is open. Four disciplines share one body, and no path is locked to you. Strong arts ask for attributes and skill points.</p>
         ${tabs}
         <div class="skill-points-banner">
           <div><span>Level</span><b>${st.player.level}</b></div>
@@ -224,7 +231,7 @@
         </section>
         ${ultCard}
         ${resetPanel}
-        <div class="panel-foot"><span class="hint">Cross-class learning is always open. A branch's strong art requires the root before it.</span>
+        <div class="panel-foot"><span class="hint">Any art can share a build. A branch's strong art requires the root before it.</span>
         <div class="panel-actions">${resetButton}<button class="btn btn-sm btn-ghost" data-close>Leave</button></div></div>`;
     },
 
@@ -253,7 +260,7 @@
         </div>`;
       }).join('');
       return ui.head('Hall of Arts', 'Veya Starweave', goldLine(st)) +
-        `<p class="dialog-text" style="min-height:0;font-size:17px">These five arts belong to no single calling. They may be bought early, mastered for greater power, and placed in any active slot.</p>
+        `<p class="dialog-text" style="min-height:0;font-size:17px">These five arts belong to no single discipline. They may be bought early, mastered for greater power, and placed in any active slot.</p>
         ${tabs}
         <div class="shop-list">${rows}</div>
         <div class="panel-foot"><span class="hint">Resetting common arts forgets their teaching and mastery, but never the levels you earned.</span>
@@ -425,33 +432,6 @@
       if (npc && npc.action) ui.openPanel(npc.action);
     },
 
-    'claim-quest'(ui) {
-      const st = ui.state();
-      const q = ROL.progress.currentQuest(st);
-      if (!q || !ROL.progress.canClaim(st, q)) return;
-      const out = ROL.progress.completeQuest(st, q);
-      ROL.audio.sfx('victory');
-      if (ui.scene && ui.scene.emitBurstAt && ui.scene.player) {
-        ui.scene.emitBurstAt(ui.scene.player.x, ui.scene.player.y, 0xffd166, 24);
-      }
-      const parts = [];
-      if (q.reward && q.reward.gold) parts.push(`+${q.reward.gold} gold`);
-      if (q.reward && q.reward.items) q.reward.items.forEach((it) => {
-        const def = ROL.items.get(it.id);
-        if (def) parts.push(`${def.name}${it.q > 1 ? ' × ' + it.q : ''}`);
-      });
-      ui.toast('Reward claimed: ' + parts.join(' · '), 'gold', 'book');
-      if (ui.scene && ui.scene.player && ui.scene.player.refreshStats) {
-        ui.scene.player.refreshStats();
-        if (out.levels) { st.player.hp = ui.scene.player.maxHp; st.player.mp = ui.scene.player.maxMp; }
-      }
-      ROL.save.write(st);
-      ui.updateHUD();
-      ui.refreshQuest();
-      if (ui.scene && ui.scene.player) ui.syncSkillbar(ui.scene.player, st);
-      ui.showDialog(ROL.city.npcById('maren'));
-    },
-
     'upgrade-gear'(ui, data) {
       const st = ui.state();
       const res = ROL.progress.upgradeGear(st, data.slot);
@@ -495,6 +475,17 @@
       ROL.audio.sfx('skill');
       ui.toast('Learned ' + n.name, 'gold', 'spark');
       refreshScene(ui);
+      if (ui.scene && ui.scene.player) ui.syncSkillbar(ui.scene.player, st);
+      ui.openPanel('trainerSkills');
+      if (ui.$ && ui.$.panel) ui.$.panel.scrollTop = scroll;
+    },
+
+    'set-ultimate-slot'(ui, data) {
+      const st = ui.state();
+      const scroll = (ui.$ && ui.$.panel && ui.$.panel.scrollTop) || 0;
+      if (!ROL.ultimates.equip(st, data.id || null)) return;
+      ROL.save.write(st);
+      ROL.audio.sfx('pickup');
       if (ui.scene && ui.scene.player) ui.syncSkillbar(ui.scene.player, st);
       ui.openPanel('trainerSkills');
       if (ui.$ && ui.$.panel) ui.$.panel.scrollTop = scroll;

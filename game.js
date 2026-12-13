@@ -35,6 +35,11 @@
       this.paused = false;
       this.pulses = [];
       this.pulseT = 0;
+      /* Effect budget: phones draw far fewer sparks and damage numbers. */
+      this.fx = ROL.isMobile ? 0.5 : 1;
+      this._dmgTexts = [];
+      this._enemyFrame = -1;
+      this._enemyCache = null;
     }
 
     /* Phaser 3.80 crawls with infinite yoyo tweens, so ambient glow pulses are
@@ -86,7 +91,11 @@
 
     /* ---------------- combat ---------------- */
     enemiesList() {
-      return this.enemies ? this.enemies.getChildren().filter((e) => e && e.active && !e.dead) : [];
+      const frame = this.game && this.game.loop ? this.game.loop.frame : -1;
+      if (frame >= 0 && this._enemyFrame === frame && this._enemyCache) return this._enemyCache;
+      this._enemyFrame = frame;
+      this._enemyCache = this.enemies ? this.enemies.getChildren().filter((e) => e && e.active && !e.dead) : [];
+      return this._enemyCache;
     }
 
     playerSlash(x, y, angle, side) {
@@ -145,6 +154,14 @@
 
     spawnDamageText(x, y, amount, opts) {
       opts = opts || {};
+      /* Text objects are baked canvases, so the count on screen is capped —
+         tightest on phones, where they are the main source of churn. */
+      const cap = this.fx < 1 ? 10 : 40;
+      const live = this._dmgTexts || (this._dmgTexts = []);
+      while (live.length >= cap) {
+        const old = live.shift();
+        if (old && old.active) old.destroy();
+      }
       const crit = opts.crit;
       const txt = this.add.text(x + Phaser.Math.Between(-6, 6), y, (opts.label ? opts.label : String(Math.round(amount))), {
         fontFamily: 'Inter, sans-serif',
@@ -154,9 +171,14 @@
       }).setOrigin(0.5).setDepth(9600);
       txt.setStroke('#1a0f08', 4);
       if (crit) txt.setScale(1.15);
+      live.push(txt);
       this.tweens.add({
         targets: txt, y: y - (crit ? 46 : 34), alpha: 0, duration: crit ? 780 : 620, ease: 'Quad.easeOut',
-        onComplete: () => txt.destroy()
+        onComplete: () => {
+          const i = live.indexOf(txt);
+          if (i >= 0) live.splice(i, 1);
+          txt.destroy();
+        }
       });
     }
 
@@ -234,13 +256,14 @@
         p.sprite.y += p.vy * dt;
         p.glow.setPosition(p.sprite.x, p.sprite.y);
         p.sprite.rotation += dt * 8;
-        if (Math.random() < 0.5) {
+        if (Math.random() < (this.fx < 1 ? 0.12 : 0.5)) {
           const s = this.add.image(p.sprite.x, p.sprite.y, 'spark').setTint(p.tint).setAlpha(0.5).setScale(0.8).setDepth(p.sprite.y + 30);
           this.tweens.add({ targets: s, alpha: 0, scale: 0.1, duration: 320, onComplete: () => s.destroy() });
         }
         let dead = p.life <= 0;
         if (!dead && p.from === 'player') {
           for (const e of this.enemiesList()) {
+            if (e.dead || !e.active) continue;
             if (Phaser.Math.Distance.Between(p.sprite.x, p.sprite.y, e.x, e.y) < 26 + p.radius) {
               const info = ROL.damage.info(p.type);
               const dmg = e.takeDamage(p.dmg, { crit: p.crit, type: p.type, fromX: p.sprite.x, fromY: p.sprite.y, pierce: p.pierce });
@@ -299,6 +322,7 @@
 
     emitBurstAt(x, y, color, count) {
       count = Math.min(count || 8, 26);
+      if (this.fx < 1) count = Math.max(2, Math.round(count * this.fx));
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
         const sp = 30 + Math.random() * 90;
@@ -316,6 +340,7 @@
     spawnBurst(x, y, color, count) { this.emitBurstAt(x, y, color, count); }
 
     emitTrail(x, y, color) {
+      if (this.fx < 1 && Math.random() < 0.55) return;
       const s = this.add.image(x + Phaser.Math.Between(-8, 8), y + Phaser.Math.Between(-4, 10), 'glow')
         .setTint(color).setAlpha(0.35).setScale(0.35).setDepth(y + 20);
       this.tweens.add({ targets: s, alpha: 0, scale: 0.05, duration: 340, onComplete: () => s.destroy() });
@@ -425,21 +450,6 @@
       return gained;
     }
 
-    completeQuestCheck(result) {
-      if (!result || !result.complete) return;
-      const st = ROL.state.data;
-      const q = result.quest;
-      // The chapter is finished on the field, but the reward is claimed from
-      // Elder Maren in Elyria so the city stays the heart of the loop.
-      st.quests.ready = q.id;
-      this.audio.sfx('victory');
-      ROL.ui.toast('Chapter finished: ' + q.title + ' — claim your reward in Elyria', 'gold', 'book');
-      this.emitBurstAt(this.player.x, this.player.y - 10, 0xffd166, 22);
-      this.updateHud(true);
-      ROL.ui.refreshQuest();
-      ROL.save.write(st);
-    }
-
     /* ---------------- skills ---------------- */
     castRune(color) {
       if (!this.player) return;
@@ -511,8 +521,41 @@
       return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     }
 
+    /* Nearest living foe, used by the touch auto-aim. */
+    bestAimTarget(range) {
+      if (!this.player) return null;
+      let best = null;
+      let bestD = range || 620;
+      this.enemiesList().forEach((e) => {
+        if (!e || e.dead || !e.active) return;
+        const d = Phaser.Math.Distance.Between(this.player.x, this.player.y, e.x, e.y);
+        if (d < bestD) { bestD = d; best = e; }
+      });
+      return best;
+    }
+
+    autoAimEnabled() {
+      const st = ROL.state && ROL.state.data;
+      if (!st || !st.settings) return true;
+      return st.settings.autoAim !== false;
+    }
+
     getSkillAim(useFacing) {
       const p = this.player;
+      /* Phones have no cursor to aim with, so targeted arts snap to the
+         nearest foe when auto-aim is on. */
+      if (this.isTouchAim() && this.autoAimEnabled()) {
+        const target = this.bestAimTarget();
+        if (target) {
+          const dx = target.x - p.x;
+          const dy = (target.y - 8) - p.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const dir = new Phaser.Math.Vector2(dx / len, dy / len);
+          p.facing.copy(dir);
+          p.setFlipX(dir.x < -0.05);
+          return { dir, point: new Phaser.Math.Vector2(target.x, target.y - 8), fromAuto: true };
+        }
+      }
       if (!useFacing && !this.isTouchAim()) {
         const ptr = this.input.activePointer;
         if (ptr && (ptr.x > 0 || ptr.y > 0)) {
@@ -930,7 +973,6 @@
 
       ROL.ui.bindScene(this);
       ROL.ui.syncSkillbar(this.player, this.state);
-      ROL.ui.refreshQuest();
       ROL.ui.updateHUD();
       ROL.ui.setLocation(w.regionAt(px, py).name);
       ROL.ui.clearBoss();
@@ -1117,18 +1159,10 @@
       });
       if (def.boss) {
         st.flags.bosses[def.id] = true;
-        this.completeQuestCheck(ROL.progress.registerEvent(st, 'boss', def.id));
         ROL.ui.clearBoss();
         this.bossRef = null;
         this.autosave();
       } else {
-        let res = ROL.progress.registerEvent(st, 'kill', def.id);
-        if (!res) res = ROL.progress.registerEvent(st, 'kill', def.tag);
-        if (res) {
-          ROL.ui.refreshQuest();
-          this.completeQuestCheck(res);
-          if (!res.complete) ROL.ui.toast('Objective advanced', 'good', 'sword');
-        }
         st.stats.kills = (st.stats.kills || 0) + 1;
       }
       if (enemy.spawnPoint) {
@@ -1311,7 +1345,6 @@
 
       ROL.ui.bindScene(this);
       ROL.ui.syncSkillbar(this.player, this.state);
-      ROL.ui.refreshQuest();
       ROL.ui.updateHUD();
       ROL.ui.clearBoss();
       ROL.ui.setInteract(null);
@@ -1643,12 +1676,6 @@
       });
       this.state.stats.kills = (this.state.stats.kills || 0) + 1;
       if (enemy.isElite) this.onEliteDeath(enemy);
-      const res = ROL.progress.registerEvent(this.state, 'kill', enemy.def.id) ||
-        ROL.progress.registerEvent(this.state, 'kill', enemy.def.tag);
-      if (res) {
-        ROL.ui.refreshQuest();
-        this.completeQuestCheck(res);
-      }
       this.updateHud(true);
     }
 
@@ -1675,9 +1702,24 @@
       const d = this.dungeon;
       this.gainXp(boss.xpReward, boss);
       st.flags.bosses = st.flags.bosses || {};
+      const firstBossKill = !st.flags.bosses[boss.def.id];
       st.flags.bosses[boss.def.id] = true;
+      /* Every great enemy teaches one signature art the first time it falls.
+         Ultimates live in a single slot, so you choose one path to master. */
+      if (firstBossKill && ROL.ultimates) {
+        const drop = ROL.ultimates.grantForBoss(st, boss.def.id);
+        if (drop && drop.fresh) {
+          ROL.ui.toast('<b>Ultimate learned</b> — ' + drop.ult.name, 'good', 'spark');
+          ROL.ui.syncSkillbar(this.player, st);
+        }
+      }
       st.flags.dungeons = st.flags.dungeons || {};
       st.flags.dungeons[d.id] = true;
+      /* Which difficulty was beaten is tracked per dungeon, so a veteran or
+         legend clear is remembered separately from the first completion. */
+      st.flags.difficulties = st.flags.difficulties || {};
+      const diffRecord = st.flags.difficulties[d.id] = st.flags.difficulties[d.id] || {};
+      diffRecord[this.difficulty || 'wanderer'] = true;
       ROL.ui.clearBoss();
       this.bossRef = null;
       ROL.ui.setInteract(null);
@@ -1704,10 +1746,9 @@
       if (clearGold) { st.player.gold += clearGold; this.noteRunGold(clearGold); }
       if (clearXp) this.gainXp(clearXp, null);
 
-      const res = ROL.progress.registerEvent(st, 'boss', boss.def.id);
-      if (res) this.completeQuestCheck(res);
       ROL.save.write(st);
       this.runReward = this.buildRunReward(boss);
+      ROL.save.write(st);
       this.time.delayedCall(2600, () => ROL.ui.showDungeonClear(d, this.runReward));
     }
 
@@ -1724,6 +1765,15 @@
       if (this.difficulty === 'legend') achievements.push('Legend of the realm');
       if (s.firstClear) achievements.push('First clear');
       if (boss.def.id === 'fallen_god') achievements.push('Chronicle complete');
+      /* Rewards already handed out are part of the chronicle: the run's
+         achievements and the per-difficulty clear record are kept, not just
+         shown once on the victory screen. */
+      st.flags.achievements = Array.isArray(st.flags.achievements) ? st.flags.achievements : [];
+      achievements.forEach((a) => { if (st.flags.achievements.indexOf(a) < 0) st.flags.achievements.push(a); });
+      st.flags.rewards = Array.isArray(st.flags.rewards) ? st.flags.rewards : [];
+      const rewardKey = 'clear:' + d.id + ':' + (this.difficulty || 'wanderer');
+      if (st.flags.rewards.indexOf(rewardKey) < 0) st.flags.rewards.push(rewardKey);
+
       const delta = (st.stats.kills || 0) - s.startKills;
       return {
         gold: s.gold,
@@ -1853,6 +1903,9 @@
         parent: 'game-canvas',
         backgroundColor: '#080a10',
         transparent: false,
+        /* High-refresh phones would otherwise render twice the frames for no
+           visual gain, so the loop is capped at 60 Hz. */
+        fps: { target: 60, limit: 60 },
         scale: {
           mode: Phaser.Scale.RESIZE,
           width: window.innerWidth,
@@ -1877,6 +1930,7 @@
       ROL.state = ROL.state || {};
       ROL.state.data = state;
       if (ROL.lang) ROL.lang.set(state.settings && state.settings.lang === 'en' ? 'en' : 'ru');
+      if (ROL.ui.applyControlPrefs) ROL.ui.applyControlPrefs();
       ROL.ui.showGame();
       ROL.audio.unlock();
       if (!this.phaser) {
@@ -1988,8 +2042,6 @@
         } : null,
         gold: st.player.gold,
         xp: st.player.xp,
-        quest: st.quests.current,
-        questProgress: st.quests.progress,
         inventory: st.player.inv.map((i) => i.id + 'x' + i.q),
         equipment: st.player.equip,
         enemies,

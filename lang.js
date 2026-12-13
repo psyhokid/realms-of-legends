@@ -26,6 +26,8 @@
     'Tune the experience.': 'Настройте игру под себя.',
     'Music': 'Музыка',
     'Sound effects': 'Звуковые эффекты',
+    'Left-handed controls': 'Управление для левшей',
+    'Auto-aim': 'Автонаведение',
     'Reset chronicle': 'Сбросить хронику',
     'Erase': 'Стереть',
     'Saves live in this browser and, inside Telegram, in your cloud storage.':
@@ -90,7 +92,7 @@
     'Interact': 'Взаимодействие',
     'E — talk, enter portals, use shrines': 'E — говорить, входить в порталы, использовать святилища',
     'Panels': 'Панели',
-    'I inventory · C character · K skills · T quests · M map · Esc menu':
+    'I inventory · C character · K skills · M map · Esc menu':
       'I инвентарь · C персонаж · K навыки · T задания · M карта · Esc меню',
     "Follow Elder Maren's chronicle. Wolves first, then the barrow beneath Whisperwood. Shrines restore health and mana; Brann in the village sells steel and draughts. Your progress saves automatically — locally, and in Telegram cloud storage when available.":
       'Следуйте хронике старейшины Марен. Сначала волки, затем курган под Шёпотным Лесом. Святилища восстанавливают здоровье и ману, а Бранн в деревне продаёт сталь и зелья. Прогресс сохраняется автоматически — локально и, в Telegram, в облаке.',
@@ -98,6 +100,8 @@
 
     /* ------- hud / panels ------- */
     'Wanderer': 'Странник',
+    'Spellcaster': 'Заклинатель',
+    'Hunter': 'Охотник',
     'Chronicle': 'Хроника',
     'Character': 'Персонаж',
     'Inventory': 'Инвентарь',
@@ -161,8 +165,40 @@
 
     /* ------- stats / rarity / kinds ------- */
     'common': 'обычное', 'fine': 'хорошее', 'rare': 'редкое', 'epic': 'эпическое', 'legend': 'легендарное',
-    'weapon': 'оружие', 'armor': 'броня', 'trinket': 'талисман', 'consumable': 'расходник', 'material': 'материал',
+    'weapon': 'оружие', 'armor': 'броня', 'helmet': 'шлем', 'cloak': 'плащ', 'trinket': 'талисман', 'consumable': 'расходник', 'material': 'материал',
 
+    'Weapons': 'Оружие',
+    'Armor': 'Броня',
+    'Helmet': 'Шлем',
+    'Cloak': 'Плащ',
+    'Trinket': 'Талисман',
+    'Nothing owned yet.': 'Пока ничего нет.',
+    'worn': 'надето',
+    'Your hero': 'Ваш герой',
+    'Leather Cap': 'Кожаный шлем',
+    'Boiled leather over a wooden frame. It will not stop a maul, but it stops the rain.':
+      'Вываренная кожа на деревянном каркасе. От молота не спасёт, но от дождя — вполне.',
+    'Iron Helm': 'Железный шлем',
+    'A plain soldier’s helm. Dented twice, and both times the head beneath it was grateful.':
+      'Простой солдатский шлем. Дважды помят — и дважды голова под ним была благодарна.',
+    'Emberforged Helm': 'Шлем эмберховки',
+    'Forged with a horn of the Cinder Crypt’s beasts. The metal still remembers the heat.':
+      'Выкован с рогом зверя из Пепельного склепа. Металл до сих пор помнит жар.',
+    'Crown of the Silent Void': 'Венец Безмолвной Пустоты',
+    'A circlet of night that never touches the brow. Thoughts arrive quieter beneath it.':
+      'Обруч ночи, что не касается лба. Под ним мысли приходят тише.',
+    'Worn Cloak': 'Потрёпанный плащ',
+    'Heavy wool, patched at the hem. It keeps the wind off, and that is enough.':
+      'Тяжёлая шерсть, подшитая по краю. Держит ветер — и довольно.',
+    'Whisperwood Cloak': 'Плащ Шёпот-леса',
+    'Woven from moss-dyed wool. Hunters swear the trees lean in to listen when it is worn.':
+      'Соткан из мхом окрашенной шерсти. Охотники клянутся, что деревья склоняются слушать.',
+    'Cinder Cloak': 'Пепельный плащ',
+    'Charred at the edges, warm to the touch. Ash never quite settles on it.':
+      'Обожжён по краям, тёплый на ощупь. Пепел на нём не задерживается.',
+    'Mantle of the Void': 'Мантия Пустоты',
+    'It casts no shadow of its own. The fabric drinks the light and gives back a colder one.':
+      'Не отбрасывает собственной тени. Ткань пьёт свет и возвращает его холоднее.',
     /* ------- items ------- */
     'Rusted Shortsword': 'Ржавый короткий меч',
     'Pitted, notched, and older than the village well. It has kept a dozen watchmen alive.':
@@ -669,6 +705,33 @@
     'Confirm change': 'Подтвердить смену',
     'No tree points spent.': 'В деревьях нет вложенных очков.',
     '— Empty —': '— Пусто —',
+    'Any art can share a build. A branch\'s strong art requires the root before it.': 'Любое искусство уживается в одном билде. Сильное искусство ветви требует сначала изучить её основу.',
+    'Discipline of Iron': 'Дисциплина железа',
+    'Discipline of Flame': 'Дисциплина пламени',
+    'Discipline of Shadow': 'Дисциплина тени',
+    'Discipline of the Wild': 'Дисциплина дикой природы',
+    'Every art is open. Four disciplines share one body, and no path is locked to you. Strong arts ask for attributes and skill points.': 'Открыто каждое искусство. Четыре дисциплины делят одно тело, и ни один путь не заперт. Сильные искусства требуют характеристик и очков навыков.',
+    'These five arts belong to no single discipline. They may be bought early, mastered for greater power, and placed in any active slot.': 'Эти пять искусств не принадлежат одной дисциплине. Их можно купить заранее, усилить мастерством и поставить в любой активный слот.',
+    'Weapon style': 'Стиль боя',
+    'Blade': 'Клинок',
+    'Greatblade': 'Двуручный клинок',
+    'Axe': 'Топор',
+    'Daggers': 'Кинжалы',
+    'Bow': 'Лук',
+    'Staff': 'Посох',
+    'Bare hands': 'Голые руки',
+    'Ultimate slot': 'Слот ультимативной способности',
+    'Nothing learned yet': 'Пока ничего не изучено',
+    'Great enemies teach signature arts. Only one ultimate can ever be carried.': 'Великие враги открывают особые искусства. Носить можно только одну ультимативную способность.',
+    '— None —': '— Нет —',
+    '1–4 · Q ultimate · arts are learned in Elyria': '1–4 — искусства · Q — ультимативная · искусства изучаются в Элирии',
+    'Ultimate learned': 'Ультимативная изучена',
+    'Hunting Bow': 'Охотничий лук',
+    'Ash and sinew, drawn a thousand times in the Whisperwood. It asks for patience, not strength.': 'Ясень и сухожилие, натянутые тысячи раз в Шепчущем лесу. Он требует терпения, а не силы.',
+    'Ashwood Staff': 'Ясеневый посох',
+    'A staff of grey ash with a rune burnt into the crown. The rune is still warm.': 'Посох серого ясеня с выжженной на вершине руной. Руна всё ещё тёплая.',
+    'Twin Daggers': 'Парные кинжалы',
+    'A matched pair, short and wicked. Made for the space between two heartbeats.': 'Пара коротких злых клинков. Созданы для мгновения между двумя ударами сердца.',
     'Cross-class learning is always open. A branch\'s strong art requires the root before it.': 'Изучение чужих классов всегда открыто. Сильное искусство ветви требует сначала изучить её основу.',
     'Every calling may borrow from every other. Four trees stand open to all, and no class bars the road. Strong arts ask for attributes and skill points.': 'Каждое призвание может заимствовать у другого. Четыре дерева открыты всем, и ни один класс не преграждает путь. Сильные искусства требуют характеристик и очков навыков.',
     'These five arts belong to no single calling. They may be bought early, mastered for greater power, and placed in any active slot.': 'Эти пять искусств не принадлежат одному призванию. Их можно купить заранее, усилить мастерством и поставить в любой активный слот.',

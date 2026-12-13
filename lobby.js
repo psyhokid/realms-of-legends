@@ -184,7 +184,6 @@
 
       ROL.ui.bindScene(this);
       ROL.ui.syncSkillbar(this.player, this.state);
-      ROL.ui.refreshQuest();
       ROL.ui.updateHUD();
       ROL.ui.setLocation('Elyria');
       ROL.ui.clearBoss();

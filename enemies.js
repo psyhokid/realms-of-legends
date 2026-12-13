@@ -8,14 +8,14 @@
       resist: { shadow: 0.25, fire: -0.15 },
       hp: 46, atk: 9, speed: 104, aggro: 340, range: 48, windup: 0.42, armor: 0,
       xp: 26, gold: [3, 8], tex: 'e_wolf', body: [30, 18], bodyOff: [13, 24],
-      barY: 44, scale: 1, loot: [{ id: 'rune_shard', chance: 0.16 }]
+      barY: 44, scale: 1, loot: [{ id: 'rune_shard', chance: 0.16 }, { id: 'hunting_bow', chance: 0.03 }]
     },
     thornback: {
       id: 'thornback', name: 'Thornback Brute', tag: 'forest', dmgType: 'physical',
       resist: { physical: 0.2, fire: -0.2 },
       hp: 132, atk: 16, speed: 62, aggro: 300, range: 56, windup: 0.7, armor: 2,
       xp: 58, gold: [8, 16], tex: 'e_brute', body: [34, 22], bodyOff: [15, 30],
-      barY: 62, scale: 1, loot: [{ id: 'potion_hp', chance: 0.18 }, { id: 'rune_shard', chance: 0.2 }]
+      barY: 62, scale: 1, loot: [{ id: 'potion_hp', chance: 0.18 }, { id: 'rune_shard', chance: 0.2 }, { id: 'twin_daggers', chance: 0.03 }]
     },
     ash_imp: {
       id: 'ash_imp', name: 'Ash Imp', tag: 'cinder', ranged: true, dmgType: 'fire',
@@ -23,7 +23,7 @@
       hp: 62, atk: 12, speed: 92, aggro: 380, range: 260, keepFar: 210, keepNear: 140,
       shootCd: 2.4, windup: 0.55, armor: 0,
       xp: 40, gold: [5, 12], tex: 'e_imp', body: [22, 22], bodyOff: [11, 26],
-      barY: 50, scale: 1, loot: [{ id: 'rune_shard', chance: 0.22 }, { id: 'potion_mp', chance: 0.12 }]
+      barY: 50, scale: 1, loot: [{ id: 'rune_shard', chance: 0.22 }, { id: 'potion_mp', chance: 0.12 }, { id: 'ash_staff', chance: 0.03 }]
     },
     stone_sentinel: {
       id: 'stone_sentinel', name: 'Stone Sentinel', tag: 'cinder', dmgType: 'physical',
@@ -278,8 +278,14 @@
     drawBar() {
       if (!this.hpBar) return;
       const g = this.hpBar;
+      /* Clearing the graphics every frame for a hidden bar is pure waste, so
+         it is only wiped on the frame the bar disappears. */
+      if (this.hpBarAlpha <= 0.02 || this.dead) {
+        if (this._barDrawn) { g.clear(); this._barDrawn = false; }
+        return;
+      }
+      this._barDrawn = true;
       g.clear();
-      if (this.hpBarAlpha <= 0.02 || this.dead) return;
       const w = this.isBoss ? 90 : 44;
       const x = this.x - w / 2;
       const y = this.y - (this.def.barY || 50);

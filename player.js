@@ -6,6 +6,7 @@
     constructor(scene, x, y, state) {
       super(scene, x, y, 'p_down_0');
       this.state = state;
+      this.lookSig = null;
       this.sceneRef = scene;
       this.dead = false;
       this.facing = new Phaser.Math.Vector2(0, 1);
@@ -43,6 +44,7 @@
 
     refreshStats() {
       this.stats = ROL.progress.stats(this.state);
+      if (ROL.appearance) ROL.appearance.sync(this, this.state);
       const p = this.state.player;
       p.hp = Math.min(p.hp == null ? this.stats.maxHp : p.hp, this.stats.maxHp);
       p.mp = Math.min(p.mp == null ? this.stats.maxMp : p.mp, this.stats.maxMp);
@@ -135,17 +137,20 @@
     }
 
     playWalk(dir) {
-      const key = 'walk_' + dir;
+      const sig = this.lookSig || '';
+      const key = sig ? 'hw_' + sig + '_' + dir : 'walk_' + dir;
       if (this.anims && this.scene.anims.exists(key)) {
         if (!this.anims.currentAnim || this.anims.currentAnim.key !== key || !this.anims.isPlaying) this.play(key, true);
-      } else if (this.texture.key !== 'p_' + dir + '_0') {
-        this.setTexture('p_' + dir + '_0');
+      } else {
+        const tex = sig ? 'h_' + sig + '_' + dir + '_0' : 'p_' + dir + '_0';
+        if (this.texture.key !== tex) this.setTexture(tex);
       }
     }
 
     idlePose() {
       if (this.anims && this.anims.isPlaying) this.anims.stop();
-      if (this.texture.key !== 'p_down_0') this.setTexture('p_down_0');
+      const tex = this.lookSig ? 'h_' + this.lookSig + '_down_0' : 'p_down_0';
+      if (this.texture.key !== tex) this.setTexture(tex);
     }
 
     aimTarget(enemies, range) {
@@ -164,25 +169,35 @@
 
     attack(enemies) {
       if (this.dead || this.attackCd > 0) return false;
-      const ranged = !!this.stats.ranged;
-      this.attackCd = (ranged ? 0.44 : 0.36) / (this.stats.attackSpeed || 1);
-      const dir = this.aimTarget(enemies, ranged ? 560 : 150);
+      /* The weapon in hand decides how the basic attack works. There are no
+         classes any more: pick up a bow and you shoot, pick up a staff and you
+         throw arcane bolts, pick up daggers and you strike twice as fast. */
+      const style = ROL.items.equippedStyle(this.state);
+      const ranged = !!style.ranged;
+      this.attackCd = style.cd / (this.stats.attackSpeed || 1);
+      const dir = this.aimTarget(enemies, ranged ? style.range : 150);
       const angle = Math.atan2(dir.y, dir.x);
-      const dmg = this.stats.physicalPower * (0.95 + Math.random() * 0.18) * (1 + (this.stats.physicalBonus || 0));
+      const scale = style.scale === 'magic' ? 'magic' : 'physical';
+      const power = scale === 'magic' ? this.stats.magicPower : this.stats.physicalPower;
+      const bonus = scale === 'magic' ? (this.stats.magicBonus || 0) : (this.stats.physicalBonus || 0);
+      const dmg = power * (0.95 + Math.random() * 0.18) * (1 + bonus) * (style.mult || 1);
       const crit = Math.random() < this.stats.crit;
+      const info = ROL.damage.info(style.dmgType || scale);
 
       if (ranged) {
         this.scene.spawnPlayerProjectile(
-          this.x + dir.x * 20, this.y + 4 + dir.y * 20, angle, dmg * (crit ? 1.85 : 1),
-          { speed: 760, type: 'physical', crit, tint: 0xffe3ad, pierce: this.stats.armorPen || 0 }
+          this.x + dir.x * 20, this.y + 4 + dir.y * 20, angle,
+          dmg * (crit ? 1.85 : 1),
+          { speed: style.speed || 760, type: style.dmgType || 'physical', crit, tint: style.tint || info.spark, pierce: this.stats.armorPen || 0 }
         );
-        this.scene.emitBurstAt(this.x + dir.x * 18, this.y + 4 + dir.y * 18, 0xffe3ad, 4);
+        this.scene.emitBurstAt(this.x + dir.x * 18, this.y + 4 + dir.y * 18, style.tint || info.spark, 4);
       } else {
         this.swingSide *= -1;
+        const reach = style.reach || 34;
         this.scene.playerSlash(this.x, this.y + 8, angle, this.swingSide);
-        const cx = this.x + dir.x * 34;
-        const cy = this.y + 8 + dir.y * 30;
-        this.scene.hitEnemiesInCircle(cx, cy, 46, dmg * (crit ? 1.85 : 1), { crit, type: 'physical', fromX: this.x, fromY: this.y, pierce: this.stats.armorPen || 0 });
+        const cx = this.x + dir.x * reach;
+        const cy = this.y + 8 + dir.y * (reach - 4);
+        this.scene.hitEnemiesInCircle(cx, cy, style.arc || 46, dmg * (crit ? 1.85 : 1), { crit, type: 'physical', fromX: this.x, fromY: this.y, pierce: this.stats.armorPen || 0 });
       }
       this.scene.audio.sfx('swing');
       return true;

@@ -960,3 +960,119 @@ kbd{font-family:var(--font-body);font-size:11px;font-weight:600;background:rgba(
   .ultimate-loadout-meta{grid-column:2;flex-direction:row;align-items:baseline;gap:6px;margin-top:3px}
   .skill-reset-confirm{flex-direction:column;align-items:stretch}
 }
+
+/* ============================================================
+   MOBILE TWO-THUMB LAYOUT & RENDER BUDGET
+   Arts cluster sits on one side, the joystick on the other.
+   Default is arts-left; .ctl-lefty mirrors the pair.
+   ============================================================ */
+@media (hover:none),(max-width:820px){
+  /* Every frosted panel blurs the live canvas underneath, and a blur over a
+     WebGL surface is recomputed on each frame. Solid dark fills look nearly
+     identical on a phone and cost nothing. */
+  body *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .hud .skillbar{
+    left:calc(10px + var(--safe-l));right:auto;
+    bottom:calc(10px + var(--safe-b));transform:none;
+    display:grid;
+    grid-template-columns:auto;
+    grid-auto-flow:row;
+    gap:6px;padding:6px;border-radius:13px;
+    align-items:center;justify-items:center;
+    background:rgba(9,12,19,.82)
+  }
+  .hud .skillbar.is-safe{display:none}
+  .hud .skillbar .combat-arts,
+  .hud .skillbar .combat-utils{display:contents}
+  /* A phone panel is a single vertical column, so every slot shares one
+     square footprint instead of the desktop mix of wide and tall keys. */
+  .hud .skillbar .skill-slot,
+  .hud .skillbar .combat-action{
+    width:clamp(38px,10.6vw,44px);height:clamp(38px,10.6vw,44px);border-radius:11px
+  }
+  .hud .skillbar .skill-slot svg,
+  .hud .skillbar .combat-action svg{width:20px;height:20px}
+  .hud .skillbar .combat-arts > .skill-slot:nth-child(1){order:1}
+  .hud .skillbar .combat-arts > .skill-slot:nth-child(2){order:2}
+  .hud .skillbar .combat-arts > .skill-slot:nth-child(3){order:3}
+  .hud .skillbar .combat-arts > .skill-slot:nth-child(4){order:4}
+  .hud .skillbar .combat-attack{order:5}
+  .hud .skillbar .combat-ultimate{order:6}
+  .hud .skillbar .combat-utils > :nth-child(1){order:7}
+  .hud .skillbar .combat-utils > :nth-child(2){order:8}
+
+  /* The basic attack sits outside the column, half a thumb away from it, so
+     it reads as its own button instead of one more art slot. */
+  .hud .skillbar .combat-attack{
+    position:absolute;bottom:52px;left:calc(100% + 10px);
+    width:clamp(52px,15vw,60px);height:clamp(52px,15vw,60px);
+    border-radius:50%;
+    border:1px solid rgba(224,176,92,.5);
+    background:radial-gradient(circle at 50% 32%,rgba(86,68,40,.95),rgba(20,24,36,.98));
+    box-shadow:0 0 0 1px rgba(255,255,255,.06),0 8px 22px rgba(0,0,0,.45)
+  }
+  .hud .skillbar .combat-attack svg{width:26px;height:26px;stroke-width:1.6}
+  .ctl-lefty .hud .skillbar .combat-attack{left:auto;right:calc(100% + 10px)}
+
+  /* Without this the browser reads a second finger as a pinch and cancels the
+     joystick, which is why casting used to require standing still. */
+  .hud .skillbar,.hud .skillbar *,.touch-controls,.touch-controls *{
+    touch-action:none;-webkit-user-select:none;user-select:none
+  }
+
+  .touch-controls .joystick{
+    left:auto;right:calc(16px + var(--safe-r));
+    bottom:calc(22px + var(--safe-b));
+    width:112px;height:112px
+  }
+
+  .ctl-lefty .hud .skillbar{left:auto;right:calc(10px + var(--safe-r))}
+  .ctl-lefty .touch-controls .joystick{right:auto;left:calc(16px + var(--safe-l))}
+
+  /* Blurring a live WebGL canvas is the single most expensive thing the
+     interface does on phones, so the mobile skin drops the frosted glass. */
+  .skillbar,.toast,.interact-prompt,.overlay-scrim{
+    backdrop-filter:none;-webkit-backdrop-filter:none
+  }
+  .vignette{box-shadow:inset 0 0 90px 18px rgba(0,0,0,.4)}
+}
+
+/* HERO PAPER DOLL & ITEM TEXTURES */
+.item-pix{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;display:block}
+.item-pix.large{width:84%;height:84%}
+.equip-grid .item-pix{width:22px;height:22px;flex:0 0 22px}
+.doll-card{display:grid;grid-template-columns:200px 1fr;gap:16px;margin:4px 0 18px;padding:14px;border-radius:14px;
+  border:1px solid rgba(255,255,255,.07);background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012))}
+.doll-art-wrap{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;
+  padding:10px;border-radius:12px;min-height:180px;
+  background:radial-gradient(circle at 50% 32%,rgba(224,176,92,.16),rgba(0,0,0,.38) 70%)}
+.doll-art{width:100%;max-width:150px;height:auto;image-rendering:pixelated;filter:drop-shadow(0 8px 14px rgba(0,0,0,.55))}
+.doll-name{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted-2);text-align:center}
+.doll-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.doll-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.doll-slot{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 6px;border-radius:10px;
+  border:1px dashed rgba(255,255,255,.1);background:rgba(0,0,0,.18);font-size:9.5px;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--muted-2);text-align:center;min-width:0}
+.doll-slot.filled{border-style:solid;border-color:rgba(224,176,92,.28);background:rgba(224,176,92,.06)}
+.doll-slot b{font-size:10px;line-height:1.25;text-transform:none;letter-spacing:0;color:#e9e1d1;font-weight:500;overflow-wrap:anywhere}
+.doll-slot b.empty{color:var(--muted-2);opacity:.7}
+.doll-slot-ico{width:34px;height:34px;image-rendering:pixelated}
+.doll-menus{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.doll-menu h4{margin:0 0 6px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted-2);font-weight:600}
+.gear-row{display:flex;flex-wrap:wrap;gap:6px;max-height:116px;overflow:auto}
+.gear-btn{display:flex;align-items:center;gap:6px;padding:5px 9px 5px 5px;border-radius:9px;border:1px solid rgba(255,255,255,.09);
+  background:rgba(255,255,255,.03);color:#ddd6c8;font-size:11px;cursor:pointer;max-width:100%;font-family:inherit}
+.gear-btn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gear-btn:hover{border-color:rgba(224,176,92,.45);background:rgba(224,176,92,.09)}
+.gear-btn.on{opacity:.75;cursor:default;border-color:rgba(224,176,92,.5)}
+.gear-btn em{font-style:normal;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.gear-ico{width:22px;height:22px;flex:0 0 22px;image-rendering:pixelated}
+.equip-grid{grid-template-columns:repeat(5,1fr)}
+@media (hover:none),(max-width:820px){
+  .doll-card{grid-template-columns:1fr;padding:10px;gap:10px}
+  .doll-art-wrap{min-height:0;flex-direction:row;justify-content:flex-start;gap:12px;padding:8px}
+  .doll-art{max-width:92px;width:92px}
+  .doll-slots{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .doll-menus{grid-template-columns:1fr}
+  .equip-grid{grid-template-columns:repeat(2,1fr)}
+}

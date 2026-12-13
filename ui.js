@@ -5,6 +5,10 @@
   const closeSvg = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
   const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
+  /* Touch-first devices get the compact two-thumb layout and lighter effects. */
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  if (ROL.isMobile == null) ROL.isMobile = coarse || window.innerWidth <= 820;
+
   const TOAST_ICONS = {
     sword: '<path d="M14.5 3.5L20 9l-8.5 8.5-2-2L18 7"/><path d="M9.5 15.5L4 21"/>',
     heart: '<path d="M12 21s-7-4.6-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.4-7 10-7 10z"/>',
@@ -47,10 +51,6 @@
         level: this.el('hud-level'),
         playerName: this.el('hud-player-name'),
         rune: this.el('portrait-rune'),
-        qtTitle: this.el('qt-title'),
-        qtObjective: this.el('qt-objective'),
-        qtFill: this.el('qt-fill'),
-        tracker: this.el('quest-tracker'),
         bossBar: this.el('boss-bar'),
         bossName: this.el('boss-name'),
         bossFill: this.el('boss-fill'),
@@ -77,6 +77,11 @@
       });
       this.$.panel.addEventListener('click', (e) => this.onPanelClick(e));
       this.$.panel.addEventListener('change', (e) => {
+        const ultSel = e.target.closest('[data-ultimate-slot]');
+        if (ultSel) {
+          this.doAction('set-ultimate-slot', { id: ultSel.value });
+          return;
+        }
         const sel = e.target.closest('[data-skill-slot]');
         if (!sel) return;
         this.doAction('set-skill-slot', { slot: sel.dataset.skillSlot, id: sel.value });
@@ -89,7 +94,8 @@
         });
       }
 
-      this.$.skillbar.addEventListener('click', (e) => {
+      const activate = (e) => {
+        if (!e.target || !e.target.closest) return;
         const combat = e.target.closest('[data-combat]');
         if (combat) {
           const action = combat.dataset.combat;
@@ -99,6 +105,18 @@
         const slot = e.target.closest('[data-skill]');
         if (!slot) return;
         if (ROL.bus) ROL.bus.emit('action', 'skill-ui:' + slot.dataset.skill);
+      };
+      /* Touch and mouse act on press so a cast lands instantly and still fires
+         while the other thumb holds the joystick; click stays for keyboards. */
+      let lastPress = 0;
+      this.$.skillbar.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        lastPress = performance.now();
+        activate(e);
+      });
+      this.$.skillbar.addEventListener('click', (e) => {
+        if (performance.now() - lastPress < 700) return;
+        activate(e);
       });
 
       document.querySelectorAll('[data-panel]').forEach((btn) => {
@@ -114,6 +132,22 @@
       });
 
       this.bindJoystick();
+      this.applyControlPrefs();
+    },
+
+    controlPrefs() {
+      const st = this.state();
+      const s = (st && st.settings) || {};
+      return { lefty: !!s.lefty, autoAim: s.autoAim !== false };
+    },
+
+    applyControlPrefs() {
+      const prefs = this.controlPrefs();
+      const root = document.getElementById('game-root') || document.body;
+      if (root) {
+        root.classList.toggle('ctl-lefty', prefs.lefty);
+        root.classList.toggle('ctl-touch', ROL.isMobile === true);
+      }
     },
 
     bindJoystick() {
@@ -193,7 +227,7 @@
       if (this.$.hpText) this.$.hpText.textContent = `${Math.ceil(hp)} / ${maxHp}`;
       if (this.$.mpText) this.$.mpText.textContent = `${Math.ceil(mp)} / ${maxMp}`;
       if (this.$.level) this.$.level.textContent = st.player.level;
-      const className = ROL.classes && st.player.class ? ROL.classes.name(st.player.class) : 'Wanderer';
+      const className = ROL.items.archetypeName(st);
       if (this.$.playerName && this.$.playerName.dataset.className !== className) {
         this.$.playerName.dataset.className = className;
         this.$.playerName.textContent = className;
@@ -210,9 +244,21 @@
       const pct = total > 0 ? Math.max(0, Math.min(100, (rem / total) * 100)) : 0;
       const cd = el.querySelector('.cd');
       const cdText = el.querySelector('.cd-text');
-      if (cd) cd.style.setProperty('--p', pct.toFixed(1) + '%');
-      if (cdText) cdText.textContent = rem > 0 ? (rem >= 10 ? Math.ceil(rem) : Math.ceil(rem * 10) / 10) : '';
-      el.classList.toggle('on-cooldown', rem > 0);
+      /* Cooldowns tick several times a second; repainting a conic gradient or
+         rewriting the same text when nothing moved is wasted work. */
+      const pctStr = pct.toFixed(1) + '%';
+      if (cd && el._cdPct !== pctStr) {
+        el._cdPct = pctStr;
+        cd.style.setProperty('--p', pctStr);
+      }
+      const label = rem > 0 ? (rem >= 10 ? Math.ceil(rem) : Math.ceil(rem * 10) / 10) : '';
+      const labelStr = String(label);
+      if (cdText && cdText.textContent !== labelStr) cdText.textContent = labelStr;
+      const onCd = rem > 0;
+      if (el._onCd !== onCd) {
+        el._onCd = onCd;
+        el.classList.toggle('on-cooldown', onCd);
+      }
     },
 
     updateCooldowns(player) {
@@ -272,7 +318,7 @@
           </button>`;
         }).join('');
         const ultColor = ult ? '#' + (ult.color || 0xe3b667).toString(16).padStart(6, '0') : '#e3b667';
-        const ultHtml = ult ? `<button class="combat-action combat-ultimate ult-${ult.classId}" style="--ult:${ultColor}" data-combat="ultimate" data-ult="${ult.id}" title="${ult.name} — ${ult.mana} MP · ${ult.cd}s" aria-label="Ultimate ability: ${ult.name}">
+        const ultHtml = ult ? `<button class="combat-action combat-ultimate" style="--ult:${ultColor}" data-combat="ultimate" data-ult="${ult.id}" title="${ult.name} — ${ult.mana} MP · ${ult.cd}s" aria-label="Ultimate ability: ${ult.name}">
             <span class="key">Q</span>
             <svg viewBox="0 0 24 24">${ult.icon}</svg>
             <span class="ult-tag">ULT</span>
@@ -309,27 +355,6 @@
         };
       }
       if (player) this.updateCooldowns(player);
-    },
-
-    refreshQuest() {
-      const st = this.state();
-      if (!st || !this.$.qtTitle) return;
-      const q = ROL.progress.currentQuest(st);
-      if (!q) {
-        this.$.qtTitle.textContent = 'Chronicle Complete';
-        this.$.qtObjective.textContent = 'Every tale has been told. The realms are quiet — for now.';
-        this.$.qtFill.style.width = '100%';
-        return;
-      }
-      const done = Math.min(q.count, ROL.progress.questProgress(st, q.id));
-      this.$.qtTitle.textContent = q.title;
-      if (ROL.progress.canClaim(st, q)) {
-        this.$.qtObjective.textContent = 'Reward awaits in Elyria';
-        this.$.qtFill.style.width = '100%';
-      } else {
-        this.$.qtObjective.textContent = q.objective + ' · ' + done + '/' + q.count;
-        this.$.qtFill.style.width = Math.round((done / q.count) * 100) + '%';
-      }
     },
 
     setBoss(name, pct) {
@@ -455,7 +480,6 @@
       if (name === 'character') return this.renderCharacter();
       if (name === 'skills') return this.renderSkills();
       if (name === 'map') return this.renderMap();
-      if (name === 'quests') return this.renderQuests();
       if (name === 'shop') return this.renderShop();
       if (name === 'pause') return this.renderPause();
       if (name === 'settings') return this.renderSettings();
@@ -477,6 +501,7 @@
     renderInventory() {
       const st = this.state();
       const inv = st.player.inv;
+      const eq = st.player.equip || {};
       if (!this.selected || !inv.some((s) => s.id === this.selected)) {
         this.selected = inv.length ? inv[0].id : null;
       }
@@ -488,7 +513,7 @@
         const it = ROL.items.get(slot.id);
         if (!it) continue;
         cells.push(`<button class="inv-cell ${this.selected === slot.id ? 'selected' : ''}" data-item="${slot.id}" aria-label="${it.name}">
-          <span class="item-glyph ${ROL.items.rarityClass(slot.id)}">${ROL.items.svg(slot.id)}</span>
+          <span class="item-glyph ${ROL.items.rarityClass(slot.id)}"><img class="item-pix" src="${ROL.appearance ? ROL.appearance.itemIcon(slot.id) : ''}" alt=""></span>
           <span class="qty">${slot.q > 1 ? slot.q : ''}</span></button>`);
       }
       let detail = '<div class="item-detail"><p class="empty-note">Your pack is empty. The road ahead is generous with loot — and with teeth.</p></div>';
@@ -501,7 +526,7 @@
         if (it.use) actions.push(`<button class="btn btn-sm" data-use="${it.id}">Use</button>`);
         if (it.price > 0) actions.push(`<button class="btn btn-sm btn-ghost" data-sell="${it.id}">Sell ${Math.floor(it.price / 2)}</button>`);
         detail = `<div class="item-detail">
-          <div class="glyph ${ROL.items.rarityClass(it.id)}">${ROL.items.svg(it.id)}</div>
+          <div class="glyph ${ROL.items.rarityClass(it.id)}"><img class="item-pix large" src="${ROL.appearance ? ROL.appearance.itemIcon(it.id) : ''}" alt=""></div>
           <h3 class="${ROL.items.rarityClass(it.id)}">${it.name}</h3>
           <p class="kind">${it.rarity} · ${it.kind}</p>
           <p class="desc">${it.desc}</p>
@@ -510,7 +535,52 @@
           <div class="actions">${actions.join('') || '<span class="empty-note">No use for this.</span>'}</div>
         </div>`;
       }
+
+      // ---- paper doll: the hero as they actually look, with gear menus ----
+      const slotLabels = [
+        ['weapon', 'Weapon'], ['armor', 'Armor'], ['helmet', 'Helmet'], ['cloak', 'Cloak'], ['trinket', 'Trinket']
+      ];
+      const dollSlots = slotLabels.map(([key, label]) => {
+        const id = eq[key];
+        const it = id ? ROL.items.get(id) : null;
+        if (!it) return `<div class="doll-slot"><span>${label}</span><b class="empty">empty</b></div>`;
+        return `<div class="doll-slot filled ${ROL.items.rarityClass(id)}">
+          <img class="doll-slot-ico" src="${ROL.appearance ? ROL.appearance.itemIcon(id) : ''}" alt="">
+          <span>${label}</span><b>${it.name}</b></div>`;
+      }).join('');
+      const owned = (slots) => {
+        const ids = [];
+        inv.forEach((entry) => {
+          const it = ROL.items.get(entry.id);
+          if (it && slots.includes(it.slot) && !ids.includes(entry.id)) ids.push(entry.id);
+        });
+        slots.forEach((k) => { if (eq[k] && !ids.includes(eq[k])) ids.push(eq[k]); });
+        return ids.map((id) => ROL.items.get(id)).filter(Boolean);
+      };
+      const gearMenu = (title, slots) => {
+        const list = owned(slots);
+        if (!list.length) return `<div class="doll-menu"><h4>${title}</h4><p class="empty-note">Nothing owned yet.</p></div>`;
+        const btns = list.map((it) => {
+          const on = eq[it.slot] === it.id;
+          return `<button class="gear-btn ${ROL.items.rarityClass(it.id)} ${on ? 'on' : ''}" ${on ? 'disabled' : `data-equip="${it.id}"`}>
+            <img class="gear-ico" src="${ROL.appearance ? ROL.appearance.itemIcon(it.id) : ''}" alt="">
+            <span>${it.name}</span>${on ? '<em>worn</em>' : ''}</button>`;
+        }).join('');
+        return `<div class="doll-menu"><h4>${title}</h4><div class="gear-row">${btns}</div></div>`;
+      };
+      const doll = `<div class="doll-card">
+        <div class="doll-art-wrap">
+          <img class="doll-art" src="${ROL.appearance ? ROL.appearance.portrait(st) : ''}" alt="Your hero">
+          <span class="doll-name">${ROL.items.archetypeName(st)} · Level ${st.player.level}</span>
+        </div>
+        <div class="doll-side">
+          <div class="doll-slots">${dollSlots}</div>
+          <div class="doll-menus">${gearMenu('Weapons', ['weapon'])}${gearMenu('Armor', ['armor', 'helmet', 'cloak'])}</div>
+        </div>
+      </div>`;
+
       return this.head('Satchel', 'Inventory', `${inv.length} of 40 slots · ${this.nf(st.player.gold)} gold`) +
+        doll +
         `<div class="inv-layout"><div><div class="inv-grid">${cells.join('')}</div>
         <div class="gold-line"><span class="coin"></span><span>${this.nf(st.player.gold)} gold pieces</span></div></div>${detail}</div>`;
     },
@@ -520,13 +590,12 @@
       const stats = ROL.progress.stats(st);
       const eq = st.player.equip || {};
       const xpNeed = ROL.progress.xpFor(st.player.level);
-      const cls = ROL.classes && st.player.class ? ROL.classes.get(st.player.class) : null;
-      const className = cls ? cls.name : 'Wanderer';
+      const className = ROL.items.archetypeName(st);
       const slot = (key, label) => {
         const id = eq[key];
         const it = id ? ROL.items.get(id) : null;
         if (!it) return `<div class="equip-slot">${label}<span>empty</span></div>`;
-        return `<div class="equip-slot filled ${ROL.items.rarityClass(id)}">${ROL.items.svg(id)}<b class="${ROL.items.rarityClass(id)}">${it.name}</b></div>`;
+        return `<div class="equip-slot filled ${ROL.items.rarityClass(id)}"><img class="item-pix" src="${ROL.appearance ? ROL.appearance.itemIcon(id) : ''}" alt=""><b class="${ROL.items.rarityClass(id)}">${it.name}</b></div>`;
       };
       const row = (label, val, note) => `<div class="stat-row"><span>${label}</span><b>${val}${note ? `<em>${note}</em>` : ''}</b></div>`;
       const totals = ROL.attributes.totals(st, true);
@@ -539,7 +608,7 @@
           <div class="big-rune">${roman[Math.min(roman.length - 1, Math.floor((st.player.level - 1) / 4))]}</div>
           <div><div class="lvl">Level ${st.player.level}</div><div class="xp-note">${st.player.xp} / ${xpNeed} to next</div></div>
         </div><div><div class="char-stats">
-          ${cls ? row('Class', cls.name, cls.role) : ''}
+          ${row('Weapon style', ROL.items.equippedStyle(st).label)}
           ${row('Physical power', stats.physicalPower)}
           ${row('Magic power', stats.magicPower)}
           ${row('Defense', stats.def)}
@@ -548,7 +617,7 @@
           ${row('Mana', stats.maxMp)}
           ${row('Attack speed', Math.round(stats.attackSpeed * 100) + '%')}
           ${row('Dodge', Math.round(stats.dodge * 1000) / 10 + '%')}
-        </div><div class="equip-grid">${slot('weapon', 'Weapon')}${slot('armor', 'Armor')}${slot('trinket', 'Trinket')}</div></div></div>
+        </div><div class="equip-grid">${slot('weapon', 'Weapon')}${slot('armor', 'Armor')}${slot('helmet', 'Helmet')}${slot('cloak', 'Cloak')}${slot('trinket', 'Trinket')}</div></div></div>
         <div class="char-attr-head"><h3>Attributes</h3><div class="char-attr-note"><span>${points} points unspent</span><span>Kael in Elyria can reset your path</span></div></div>
         <div class="char-attr-grid">${attrMini}</div>
         <div class="panel-foot"><span class="hint">Equipment shapes every stat above.</span>
@@ -662,34 +731,15 @@
       ctx.stroke();
     },
 
-    renderQuests() {
-      const st = this.state();
-      const cards = ROL.progress.QUESTS.map((q) => {
-        const done = st.quests.done.includes(q.id);
-        const active = st.quests.current === q.id;
-        const prog = Math.min(q.count, ROL.progress.questProgress(st, q.id));
-        let status = 'Sealed';
-        if (done) status = 'Complete';
-        else if (active) status = 'In progress';
-        return `<div class="quest-card ${active ? 'active' : ''} ${done ? 'done' : ''}">
-          <h3>${q.title}</h3>
-          <p>${q.brief}</p>
-          <div class="qmeta"><span>${q.giver}</span><span>${status}${active ? ` · ${prog}/${q.count}` : ''}</span></div>
-          ${active ? `<div class="qbar"><i style="width:${Math.round((prog / q.count) * 100)}%"></i></div>` : ''}
-        </div>`;
-      }).join('');
-      const tp = ROL.progress.totalProgress(st);
-      return this.head('Chronicle', 'Quests', `${tp.done} of ${tp.total} chapters complete`) +
-        `<div class="quest-list">${cards}</div>`;
-    },
-
     renderShop() {
       const st = this.state();
       const lvl = st.player.level;
       const bosses = st.flags.bosses || {};
       const stock = [
         { id: 'potion_hp', lvl: 1 }, { id: 'potion_mp', lvl: 1 }, { id: 'elixir', lvl: 3 },
-        { id: 'traveler_coat', lvl: 1 }, { id: 'leather_vest', lvl: 3 }, { id: 'iron_longsword', lvl: 3 },
+        { id: 'traveler_coat', lvl: 1 }, { id: 'worn_cloak', lvl: 1 }, { id: 'leather_cap', lvl: 2 },
+        { id: 'leather_vest', lvl: 3 }, { id: 'iron_longsword', lvl: 3 }, { id: 'forest_cloak', lvl: 4 },
+        { id: 'iron_helm', lvl: 5 }, { id: 'ember_helm', lvl: 7 }, { id: 'ember_cloak', lvl: 7 },
         { id: 'wolf_fang', lvl: 4 }
       ];
       if (bosses.hollow_warden) stock.push({ id: 'warden_plate', lvl: 6 });
@@ -731,21 +781,26 @@
           <button class="menu-item" data-nav="character"><span class="mi-left">Character</span><kbd>C</kbd></button>
           <button class="menu-item" data-nav="skills"><span class="mi-left">Skills</span><kbd>K</kbd></button>
           <button class="menu-item" data-nav="inventory"><span class="mi-left">Inventory</span><kbd>I</kbd></button>
-          <button class="menu-item" data-nav="quests"><span class="mi-left">Chronicle</span><kbd>T</kbd></button>
           <button class="menu-item" data-nav="settings"><span class="mi-left">Settings</span></button>
           ${inDungeon ? '<button class="menu-item" data-act="retreat"><span class="mi-left">Leave dungeon</span></button>'
             : (ROL.ElyriaScene && ROL.game && ROL.game.current === 'World' ? '<button class="menu-item" data-act="return-city"><span class="mi-left">Return to Elyria</span></button>' : '')}
           <button class="menu-item" data-act="quit"><span class="mi-left">Save &amp; Return to Title</span></button>
         </div>
-        <p class="save-note">Progress saves whenever you close a panel, level up, or finish a chapter.</p>`;
+        <p class="save-note">Progress saves whenever you close a panel or level up.</p>`;
     },
 
     renderSettings() {
       const music = ROL.audio.musicOn !== false;
       const sfx = ROL.audio.sfxOn !== false;
+      const prefs = this.controlPrefs();
+      const touchRows = ROL.isMobile
+        ? `<div class="settings-row"><span>Left-handed controls</span><button class="switch ${prefs.lefty ? 'on' : ''}" data-toggle="lefty" aria-label="Left-handed controls"></button></div>
+        <div class="settings-row"><span>Auto-aim</span><button class="switch ${prefs.autoAim ? 'on' : ''}" data-toggle="autoaim" aria-label="Auto-aim"></button></div>`
+        : '';
       return this.head('Options', 'Settings', 'Tune the experience.') +
         `<div class="settings-row"><span>Music</span><button class="switch ${music ? 'on' : ''}" data-toggle="music" aria-label="Music"></button></div>
         <div class="settings-row"><span>Sound effects</span><button class="switch ${sfx ? 'on' : ''}" data-toggle="sfx" aria-label="Sound effects"></button></div>
+        ${touchRows}
         <div class="settings-row"><span>Language</span><button class="btn btn-sm btn-ghost" data-act="lang">${ROL.lang && ROL.lang.current === 'ru' ? 'Русский' : 'English'}</button></div>
         <div class="settings-row"><span>Reset chronicle</span><button class="btn btn-sm btn-ghost" data-act="reset">Erase</button></div>
         <p class="save-note">Saves live in this browser and, inside Telegram, in your cloud storage.</p>
@@ -754,25 +809,11 @@
 
     renderDialog(npc) {
       if (!npc) return '';
-      const st = this.state();
-      const q = ROL.progress.currentQuest(st);
       let text = '';
       let choices = '';
       if (npc.id === 'maren') {
-        if (q && ROL.progress.canClaim(st, q)) {
-          text = `<em>${q.title}.</em> You have done what was asked, and the chronicle has already written it down. The reward is yours to take.`;
-          choices = `<button class="btn btn-primary" data-act="claim-quest">Claim the reward</button>
-            <button class="btn" data-nav="quests">Show me the chronicle</button>`;
-        } else if (q) {
-          const prog = Math.min(q.count, ROL.progress.questProgress(st, q.id));
-          text = `<em>${q.title}.</em> ${q.brief}<br><br><span style="color:#a9a7a1;font-size:15px">${q.objective} — ${prog} of ${q.count}.</span>`;
-          choices = `<button class="btn btn-primary" data-close>I will see it done</button>
-            <button class="btn" data-nav="quests">Show me the chronicle</button>`;
-        } else {
-          text = 'The last page is written, wanderer. Emberfall sleeps easier, and the moon no longer burns so bright. Whatever you do now, you do for yourself.';
-          choices = `<button class="btn btn-primary" data-close>Rest a while</button>
-            <button class="btn" data-nav="quests">Read the chronicle</button>`;
-        }
+        text = 'The road is long, wanderer, and the night is longer. Rest when you can — the realms are quiet for now.';
+        choices = `<button class="btn btn-primary" data-close>Rest a while</button>`;
       } else if (npc.id === 'brann') {
         text = 'Steel, leather, and something for the road. Coin first, questions later — my forge does not run on goodwill.';
         choices = `<button class="btn btn-primary" data-nav="shop">Show me your wares</button>
@@ -983,6 +1024,14 @@
         ROL.audio.unlock();
       } else if (key === 'sfx') {
         ROL.audio.setSfx(ROL.audio.sfxOn === false);
+      } else if (key === 'lefty' || key === 'autoaim') {
+        const st = this.state();
+        if (!st) return;
+        st.settings = st.settings || {};
+        if (key === 'lefty') st.settings.lefty = !st.settings.lefty;
+        else st.settings.autoAim = st.settings.autoAim === false;
+        ROL.save.write(st);
+        this.applyControlPrefs();
       }
       this.openPanel('settings');
     },

@@ -13,14 +13,12 @@
   const $ = (id) => document.getElementById(id);
   const nf = (n) => String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-  function newState(classId) {
-    const chosen = ROL.classes ? ROL.classes.get(classId) : null;
+  function newState() {
     const st = {
       v: 1,
       t: Date.now(),
       player: {
         level: 1,
-        class: chosen ? chosen.id : null,
         xp: 0,
         gold: 25,
         hp: 1,
@@ -31,6 +29,8 @@
         ],
         equip: { weapon: 'rusty_blade', armor: 'traveler_coat', trinket: null },
         skills: {},
+        loadout: [null, null, null, null],
+        ultimate: null,
         attr: { str: 0, agi: 0, int: 0, per: 0, vit: 0, spi: 0 },
         attrResets: 0,
         upgrades: { weapon: 0, armor: 0 },
@@ -39,10 +39,10 @@
         pos: { x: ROL.world.playerStart.x, y: ROL.world.playerStart.y }
       },
       stash: [],
-      flags: { bosses: {}, dungeons: {}, regions: {}, seenIntro: false, seenElyria: false, clearedCount: 0 },
+      flags: { bosses: {}, dungeons: {}, difficulties: {}, regions: {}, rewards: [], achievements: [], seenIntro: false, seenElyria: false, clearedCount: 0 },
       quests: { current: 'q1', done: [], progress: { q1: 0 }, ready: null },
       stats: { kills: 0, deaths: 0, playtime: 0 },
-      settings: { lang: 'ru' }
+      settings: { lang: 'ru', lefty: false, autoAim: true }
     };
     const s = ROL.progress.stats(st);
     st.player.hp = s.maxHp;
@@ -69,8 +69,7 @@
     const m = ROL.save.meta();
     if (m) {
       btn.disabled = false;
-      const q = m.quest ? ROL.progress.questById(m.quest) : null;
-      meta.textContent = `Level ${m.level} · ${nf(m.gold)} gold · ${timeAgo(m.updated)}` + (q ? '' : ' · chronicle complete');
+      meta.textContent = `Level ${m.level} · ${nf(m.gold)} gold · ${timeAgo(m.updated)}`;
     } else {
       btn.disabled = true;
       meta.textContent = 'No chronicle found';
@@ -109,11 +108,11 @@
         <div class="stat-row"><span>Move</span><b>WASD / arrow keys / joystick</b></div>
         <div class="stat-row" style="margin-top:6px"><span>Strike</span><b>J or Space — tap the world on mobile</b></div>
         <div class="stat-row" style="margin-top:6px"><span>Dash</span><b>K, R or Shift — brief invulnerability</b></div>
-        <div class="stat-row" style="margin-top:6px"><span>Skills</span><b>1–4 · Q ultimate · unlock as you level</b></div>
+        <div class="stat-row" style="margin-top:6px"><span>Skills</span><b>1–4 · Q ultimate · arts are learned in Elyria</b></div>
         <div class="stat-row" style="margin-top:6px"><span>Potion</span><b>H — health potion · 3s cooldown</b></div>
         <div class="stat-row" style="margin-top:6px"><span>Interact</span><b>E — talk, enter portals, use shrines</b></div>
-        <div class="stat-row" style="margin-top:6px"><span>Panels</span><b>I inventory · C character · K skills · T quests · M map · Esc menu</b></div>
-        <p class="panel-sub" style="margin-top:16px;line-height:1.7">Follow Elder Maren's chronicle. Wolves first, then the barrow beneath Whisperwood. Shrines restore health and mana; Brann in the village sells steel and draughts. Your progress saves automatically — locally, and in Telegram cloud storage when available.</p>
+        <div class="stat-row" style="margin-top:6px"><span>Panels</span><b>I inventory · C character · K skills · M map · Esc menu</b></div>
+        <p class="panel-sub" style="margin-top:16px;line-height:1.7">The dungeons of Emberfall are open — walk to a portal and step through. Shrines restore health and mana; Brann in the village sells steel and draughts. Your progress saves automatically — locally, and in Telegram cloud storage when available.</p>
         <div class="panel-foot"><span class="hint">Tip: dash through a wind-up attack, then punish.</span>
         <div class="panel-actions"><button class="btn btn-sm btn-primary" data-close>Understood</button></div></div>
       </div>`;
@@ -134,77 +133,32 @@
     }
   }
 
-  function closeClassSelect() {
-    const el = document.querySelector('.class-select');
-    if (el) el.remove();
-  }
-
-  function showClassSelect() {
-    closeClassSelect();
+  /* Starting over is the only choice left — no class to pick, just a world
+     and whatever weapon you find in it. */
+  function showNewGame() {
+    if (!ROL.save.meta()) { startNew(); return; }
     const app = $('app');
     if (!app) return;
-    const hasSave = !!ROL.save.meta();
-    let selected = null;
-
-    const cards = ROL.classes.list().map((c) => `<button class="class-card" type="button" data-class="${c.id}" aria-pressed="false">
-      <span class="class-top"><span class="class-icon"><svg viewBox="0 0 24 24">${c.icon}</svg></span>
-      <span class="class-title"><b>${c.name}</b><em>${c.role}</em></span><span class="class-check">✓</span></span>
-      <span class="class-blurb">${c.blurb}</span>
-      <span class="class-perks">${c.perks.map((p) => `<span class="class-perk">${p}</span>`).join('')}</span>
-    </button>`).join('');
-
     const wrap = document.createElement('div');
     wrap.className = 'overlay class-select';
     wrap.innerHTML = `<div class="overlay-scrim"></div>
       <div class="panel class-panel">
-        <div class="panel-head"><div><p class="eyebrow">New Chronicle</p><h2>Choose your path</h2>
-        <p class="panel-sub">A beginning, not a cage. Every class can learn every art.</p></div>
+        <div class="panel-head"><div><p class="eyebrow">New Chronicle</p><h2>New Chronicle</h2></div>
         <button class="panel-close" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-        <p class="class-intro">Four callings stand at the edge of the chronicle. Each lends a different strength to the first steps — none closes a road forever.</p>
-        <div class="class-grid">${cards}</div>
-        <p class="class-warning${hasSave ? '' : ' is-hidden'}">Your current chronicle will be overwritten only when you begin.</p>
-        <div class="panel-foot"><span class="hint">A calling is a beginning, not a limit.</span>
+        <p class="class-intro">Start a new chronicle? Your current progress will be overwritten.</p>
+        <div class="panel-foot"><span class="hint">A beginning, not a cage.</span>
         <div class="panel-actions"><button class="btn btn-sm btn-ghost" data-close type="button">Back</button>
-        <button class="btn btn-sm btn-primary" data-act="begin-class" type="button" disabled>Begin chronicle</button></div></div>
+        <button class="btn btn-sm btn-primary" data-act="begin-class" type="button">Begin chronicle</button></div></div>
       </div>`;
     app.appendChild(wrap);
-
-    const start = wrap.querySelector('[data-act="begin-class"]');
-    const cardEls = Array.from(wrap.querySelectorAll('.class-card'));
-
-    const close = () => {
-      document.removeEventListener('keydown', onKey);
-      wrap.remove();
-    };
-    const onKey = (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); close(); }
-    };
-    const begin = () => {
-      if (!selected) return;
-      close();
-      startNew(selected);
-    };
-
-    cardEls.forEach((card) => {
-      card.addEventListener('click', () => {
-        selected = card.dataset.class;
-        cardEls.forEach((c) => {
-          const on = c === card;
-          c.classList.toggle('is-on', on);
-          c.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
-        start.disabled = false;
-      });
-    });
-    start.addEventListener('click', begin);
+    const close = () => wrap.remove();
     wrap.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', close));
     wrap.querySelector('.overlay-scrim').addEventListener('click', close);
-    document.addEventListener('keydown', onKey);
+    wrap.querySelector('[data-act="begin-class"]').addEventListener('click', () => { close(); startNew(); });
   }
 
-  function startNew(classId) {
-    if (!ROL.classes || !ROL.classes.get(classId)) return;
-    const st = newState(classId);
+  function startNew() {
+    const st = newState();
     ROL.save.write(st);
     beginGame(st);
   }
@@ -239,7 +193,6 @@
       if (k === 'i') { e.preventDefault(); ROL.ui.openPanel('inventory'); }
       else if (k === 'c') { e.preventDefault(); ROL.ui.openPanel('character'); }
       else if (k === 'k') { e.preventDefault(); ROL.ui.openPanel('skills'); }
-      else if (k === 't') { e.preventDefault(); ROL.ui.openPanel('quests'); }
       else if (k === 'm') { e.preventDefault(); ROL.ui.openPanel('map'); }
       else if (e.key === ' ') e.preventDefault();
     });
@@ -261,7 +214,7 @@
     const neu = $('btn-new');
     const help = $('btn-help');
     if (cont) cont.addEventListener('click', continueGame);
-    if (neu) neu.addEventListener('click', showClassSelect);
+    if (neu) neu.addEventListener('click', showNewGame);
     if (help) help.addEventListener('click', showHelp);
 
     const unlock = () => ROL.audio.unlock();

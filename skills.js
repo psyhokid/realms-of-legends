@@ -225,28 +225,28 @@
 
   const TREES = [
     {
-      id: 'warrior', name: 'Warrior', branches: [
+      id: 'warrior', name: 'Discipline of Iron', branches: [
         { id: 'bulwark', name: 'Bulwark', nodes: ['iron_hide', 'iron_bulwark'] },
         { id: 'blade', name: 'Bladecraft', nodes: ['keen_edge', 'rending_arc'] },
         { id: 'command', name: 'Command', nodes: ['unyielding', 'battle_roar'] }
       ]
     },
     {
-      id: 'mage', name: 'Mage', branches: [
+      id: 'mage', name: 'Discipline of Flame', branches: [
         { id: 'flame', name: 'Flame', nodes: ['inner_flame', 'firestorm'] },
         { id: 'frost', name: 'Frost', nodes: ['deep_well', 'frost_nova'] },
         { id: 'storm', name: 'Storm', nodes: ['storm_focus', 'storm_chain'] }
       ]
     },
     {
-      id: 'assassin', name: 'Assassin', branches: [
+      id: 'assassin', name: 'Discipline of Shadow', branches: [
         { id: 'shadow', name: 'Shadow', nodes: ['night_veil', 'shadowstep'] },
         { id: 'venom', name: 'Venom', nodes: ['cruel_eye', 'venom_burst'] },
         { id: 'execution', name: 'Execution', nodes: ['swift_death', 'death_mark'] }
       ]
     },
     {
-      id: 'ranger', name: 'Ranger', branches: [
+      id: 'ranger', name: 'Discipline of the Wild', branches: [
         { id: 'marksman', name: 'Marksman', nodes: ['steady_aim', 'piercing_shot'] },
         { id: 'trapper', name: 'Traps', nodes: ['pathfinder', 'snare_trap'] },
         { id: 'beast', name: 'Wild Heart', nodes: ['wild_heart', 'hawk_volley'] }
@@ -409,7 +409,7 @@
       while (out.length < 4) out.push(null);
       const seen = {};
       p.loadout = out.map((id) => {
-        if (!id || seen[id] || !this.isUnlocked(state, id)) return null;
+        if (!id || seen[id] || !this.get(id) || !this.isUnlocked(state, id)) return null;
         seen[id] = true;
         return id;
       });
@@ -420,14 +420,14 @@
       if (!(i >= 0 && i < 4)) return false;
       this.normalizeLoadout(state);
       if (id) {
-        if (!this.isUnlocked(state, id)) return false;
+        if (!this.get(id) || !this.isUnlocked(state, id)) return false;
         state.player.loadout = state.player.loadout.map((x) => (x === id ? null : x));
       }
       state.player.loadout[i] = id || null;
       return true;
     },
     equipFree(state, id) {
-      if (!id || !this.isUnlocked(state, id)) return false;
+      if (!id || !this.get(id) || !this.isUnlocked(state, id)) return false;
       const slots = this.normalizeLoadout(state);
       if (slots.includes(id)) return true;
       const i = slots.indexOf(null);
