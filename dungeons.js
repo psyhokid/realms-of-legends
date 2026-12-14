@@ -20,6 +20,23 @@
       ],
       reward: { gold: 120, xp: 160 }
     },
+    drowned_abbey: {
+      id: 'drowned_abbey', name: 'The Drowned Abbey', region: 'Whisperwood Marsh',
+      tagline: 'The bells still ring beneath the black water.',
+      description: 'An abbey sank into the marsh with its congregation still inside. Cold water fills every nave, and a pale figure walks the flooded choir stalls ringing a bell that no living hand touches. The sisters below have kept their vigil far too long.',
+      level: 5, boss: 'tidebound_abbess', bossLevel: 6,
+      portal: { x: 800, y: 310 }, theme: 'ice',
+      color: '#8fd8ff',
+      material: 'frost_crystal', elite: 'thornback',
+      treasure: ['potion_hp', 'potion_mp', 'rune_shard', 'leather_vest'],
+      requirement: { boss: 'hollow_warden', text: 'Defeat the Ancient Warden first' },
+      waves: [
+        [{ type: 'barrow_wisp', count: 3, level: 5 }],
+        [{ type: 'thornback', count: 2, level: 5 }, { type: 'barrow_wisp', count: 2, level: 5 }],
+        [{ type: 'crypt_horror', count: 3, level: 5 }]
+      ],
+      reward: { gold: 190, xp: 340 }
+    },
     cinder_crypt: {
       id: 'cinder_crypt', name: 'The Cursed Catacombs', region: 'The Ashen Reach',
       tagline: 'A dead court keeps its candles burning underground.',
@@ -54,6 +71,23 @@
       ],
       reward: { gold: 420, xp: 900 }
     },
+    obsidian_pit: {
+      id: 'obsidian_pit', name: 'The Obsidian Pit', region: 'Cinder Wastes',
+      tagline: 'A wound in the waste that breathes hot glass.',
+      description: 'The pit was dug by no mortal hand. Black glass lines its walls in sheets, and something made of the same stone moves at the bottom with the patience of a landslide. Every step down is a step into a furnace that has been waiting to close.',
+      level: 12, boss: 'obsidian_colossus', bossLevel: 13,
+      portal: { x: 800, y: 310 }, theme: 'fire',
+      color: '#ff9a52',
+      material: 'ember_core', elite: 'stone_sentinel',
+      treasure: ['elixir', 'emberfang', 'rune_shard', 'ember_mail'],
+      requirement: { boss: 'frost_lord', text: 'Defeat the Frost Lord first' },
+      waves: [
+        [{ type: 'ash_imp', count: 4, level: 12 }],
+        [{ type: 'stone_sentinel', count: 2, level: 12 }, { type: 'ash_imp', count: 3, level: 12 }],
+        [{ type: 'crypt_horror', count: 4, level: 13 }, { type: 'stone_sentinel', count: 2, level: 13 }]
+      ],
+      reward: { gold: 700, xp: 1700 }
+    },
     fire_ruins: {
       id: 'fire_ruins', name: 'The Fire Ruins', region: 'Cinder Wastes',
       tagline: 'A city that burned for a hundred years and never went out.',
@@ -87,6 +121,23 @@
         [{ type: 'crypt_horror', count: 3, level: 16 }, { type: 'barrow_wisp', count: 4, level: 16 }]
       ],
       reward: { gold: 900, xp: 2400 }
+    },
+    mirror_sanctum: {
+      id: 'mirror_sanctum', name: 'The Mirror Sanctum', region: 'The Void Gate',
+      tagline: 'Every reflection here has its own intentions.',
+      description: 'A sanctum of black mirrors hangs at the edge of the void, and none of the reflections agree on who is standing before them. Their queen wears a hundred faces and offers each visitor the one they most want to see. Break the glass before it learns your name.',
+      level: 16, boss: 'mirror_queen', bossLevel: 17,
+      portal: { x: 800, y: 310 }, theme: 'void',
+      color: '#d8c6ff',
+      material: 'void_dust', elite: 'crypt_horror',
+      treasure: ['elixir', 'voidreaver', 'void_aegis', 'rune_shard'],
+      requirement: { boss: 'void_sovereign', text: 'Defeat the Abyss Keeper first' },
+      waves: [
+        [{ type: 'crypt_horror', count: 4, level: 16 }, { type: 'barrow_wisp', count: 2, level: 16 }],
+        [{ type: 'stone_sentinel', count: 3, level: 16 }, { type: 'crypt_horror', count: 2, level: 16 }],
+        [{ type: 'crypt_horror', count: 4, level: 17 }, { type: 'barrow_wisp', count: 3, level: 17 }]
+      ],
+      reward: { gold: 1050, xp: 3000 }
     },
     sky_citadel: {
       id: 'sky_citadel', name: 'The Sky Citadel', region: 'The Sundered Sky',
@@ -125,7 +176,7 @@
     }
   };
 
-  const ORDER = ['hollow_barrow', 'cinder_crypt', 'ice_fortress', 'fire_ruins', 'void_sanctum', 'sky_citadel'];
+  const ORDER = ['hollow_barrow', 'drowned_abbey', 'cinder_crypt', 'ice_fortress', 'obsidian_pit', 'fire_ruins', 'void_sanctum', 'mirror_sanctum', 'sky_citadel'];
 
   const dungeons = {
     DB: DUNGEONS,

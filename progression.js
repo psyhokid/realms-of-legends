@@ -40,7 +40,7 @@
 
       if (gearOn) {
         const eq = p.equip || {};
-        ['weapon', 'armor', 'helmet', 'cloak', 'trinket'].forEach((slot) => {
+        ['weapon', 'helmet', 'chest', 'gloves', 'boots', 'ring', 'amulet', 'aura'].forEach((slot) => {
           const item = ROL.items.get(eq[slot]);
           if (!item || !item.stats) return;
           const s = item.stats;
@@ -50,6 +50,17 @@
           base.def += s.def || 0;
           base.crit += s.crit || 0;
         });
+        /* Tempering is bound to the item itself: only the piece currently
+           worn contributes, and only its own forge rank counts. */
+        if (ROL.forge) {
+          const eq = p.equip || {};
+          const weapon = ROL.items.get(eq.weapon);
+          if (weapon) base.atk += ROL.forge.weaponBonus(weapon, ROL.forge.level(state, 'weapon', weapon.id));
+          ['helmet', 'chest', 'gloves', 'boots', 'ring', 'amulet'].forEach((slot) => {
+            const piece = ROL.items.get(eq[slot]);
+            if (piece) base.def += ROL.forge.armorBonus(piece, ROL.forge.level(state, 'armor', piece.id));
+          });
+        }
       }
 
       const str = attrs.str || 0;

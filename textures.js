@@ -465,6 +465,74 @@
       }
     });
 
+    // animated, pixel-cut frame sequence for the Elyria gate
+    const portalFrame = (ctx, phase) => {
+      const cx = 75, cy = 88;
+      ctx.clearRect(0, 0, 150, 170);
+
+      // dark stone arch, laid as chunky blocks rather than a smooth ellipse
+      for (let i = 0; i < 13; i++) {
+        const a = -Math.PI / 2 + (i - 6) * 0.28;
+        const sx = Math.round(cx + Math.cos(a) * 63);
+        const sy = Math.round(cy + Math.sin(a) * 71);
+        const w = 14, h = 20;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.fillStyle = i % 2 ? '#343045' : '#292636';
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+        ctx.fillStyle = '#4b4563';
+        ctx.fillRect(-w / 2 + 2, -h / 2 + 2, w - 4, 3);
+        ctx.fillStyle = '#17141f';
+        ctx.fillRect(-w / 2 + 2, h / 2 - 4, w - 4, 2);
+        ctx.restore();
+      }
+
+      // portal light, quantised by the shared pixel pass afterwards
+      const g = radial(ctx, cx, cy, 62, [
+        [0, 'rgba(255,255,255,0.92)'], [0.28, 'rgba(211,197,255,0.62)'],
+        [0.62, 'rgba(139,112,236,0.24)'], [1, 'rgba(98,72,180,0)']
+      ]);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 58, 72, 0, 0, Math.PI * 2); ctx.fill();
+
+      // rotating spiral arms
+      ctx.lineWidth = 2;
+      for (let arm = 0; arm < 3; arm++) {
+        const start = phase + arm * (Math.PI * 2 / 3);
+        for (let i = 0; i < 7; i++) {
+          const t = i / 6;
+          const rad = 9 + t * 45;
+          const ang = start + t * 1.8;
+          const x = cx + Math.cos(ang) * rad;
+          const y = cy + Math.sin(ang) * rad * 1.16;
+          ctx.fillStyle = i % 2 ? 'rgba(243,235,255,0.78)' : 'rgba(171,146,255,0.6)';
+          ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 4, 4);
+        }
+      }
+
+      // orbiting motes
+      for (let i = 0; i < 10; i++) {
+        const a = phase * -1.4 + (i / 10) * Math.PI * 2;
+        const rad = 48 + (i % 3) * 5;
+        const x = Math.round(cx + Math.cos(a) * rad);
+        const y = Math.round(cy + Math.sin(a) * rad * 1.14);
+        ctx.fillStyle = i % 2 ? 'rgba(255,235,188,0.85)' : 'rgba(205,190,255,0.78)';
+        ctx.fillRect(x, y, 3, 3);
+      }
+
+      // hot core, kept small so the gate reads as a doorway not a flash
+      ctx.fillStyle = 'rgba(255,252,255,0.9)';
+      ctx.fillRect(cx - 3, cy - 5, 6, 10);
+      ctx.fillStyle = 'rgba(227,210,255,0.5)';
+      ctx.fillRect(cx - 8, cy - 13, 16, 26);
+    };
+    for (let f = 0; f < 6; f++) {
+      const key = 'portal_anim_' + f;
+      tex(scene, key, 150, 170, (ctx) => portalFrame(ctx, (f / 6) * Math.PI * 2));
+      pixelate(scene, key, 4);
+    }
+
     tex(scene, 'shrine', 74, 96, (ctx) => {
       ctx.fillStyle = '#3c3a40';
       ctx.fillRect(18, 70, 38, 18);
@@ -1243,6 +1311,31 @@
       ctx.fillStyle = '#e8b34a'; ctx.fillRect(16, 19, 4, 3); ctx.fillRect(30, 20, 5, 2); ctx.fillRect(23, 22, 3, 2);
       ctx.fillStyle = '#f6d59a'; ctx.fillRect(17, 19, 2, 1); ctx.fillRect(31, 20, 2, 1);
     });
+    // dark stone edging for the dungeon chambers
+    tex(scene, 'dungeon_wall', 48, 48, (ctx) => {
+      ctx.fillStyle = '#24212d';
+      ctx.fillRect(0, 0, 48, 48);
+      ctx.fillStyle = '#15131c';
+      ctx.fillRect(0, 0, 48, 3);
+      ctx.fillRect(0, 24, 48, 3);
+      for (let row = 0; row < 2; row++) {
+        const y = row * 24 + 3;
+        const off = row ? 12 : 0;
+        for (let x = -24 + off; x < 48; x += 24) {
+          ctx.fillStyle = row ? '#2d2938' : '#292532';
+          ctx.fillRect(x + 1, y + 1, 22, 19);
+          ctx.fillStyle = 'rgba(255,255,255,0.045)';
+          ctx.fillRect(x + 2, y + 2, 20, 2);
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.fillRect(x + 2, y + 17, 20, 2);
+        }
+      }
+      for (let i = 0; i < 24; i++) {
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.02 + Math.random() * 0.035) + ')';
+        ctx.fillRect(Math.floor(Math.random() * 46), Math.floor(Math.random() * 46), 2, 2);
+      }
+    });
+
     tex(scene, 'gate_seal', 64, 40, (ctx) => {
       ctx.clearRect(0, 0, 64, 40);
       const g = ctx.createLinearGradient(0, 0, 0, 40);
@@ -1264,10 +1357,418 @@
     });
   }
 
+
+  /* Snap a finished character texture to the same chunky pixel grid as the
+     world art. Draw at full size first, average down, then nearest-neighbour
+     scale back up. This removes smooth vector edges without changing the
+     sprite's footprint or hitbox. */
+  function pixelate(scene, key, block) {
+    block = block || 2;
+    if (!scene.textures.exists(key)) return;
+    const texture = scene.textures.get(key);
+    const src = texture.getSourceImage();
+    if (!src || !src.width || !src.height) return;
+    const w = Math.max(1, Math.ceil(src.width / block));
+    const h = Math.max(1, Math.ceil(src.height / block));
+    const ctx = texture.getContext ? texture.getContext() : texture.context;
+    if (!ctx) return;
+    let out;
+    if (ROL.pixelart && ROL.pixelart.pixelateCanvas) {
+      /* Use the exact same quantisation and dithering as the world art so a
+         freshly equipped hero belongs to the same pixel grid. */
+      out = ROL.pixelart.pixelateCanvas(src, block, 10, 0.24);
+    } else {
+      const small = document.createElement('canvas');
+      small.width = w; small.height = h;
+      const sctx = small.getContext('2d');
+      sctx.imageSmoothingEnabled = true;
+      sctx.drawImage(src, 0, 0, src.width, src.height, 0, 0, w, h);
+      out = document.createElement('canvas');
+      out.width = src.width; out.height = src.height;
+      const octx = out.getContext('2d');
+      octx.imageSmoothingEnabled = false;
+      octx.drawImage(small, 0, 0, w, h, 0, 0, src.width, src.height);
+    }
+    ctx.clearRect(0, 0, src.width, src.height);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(out, 0, 0);
+    if (texture.setFilter) texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    texture.refresh();
+  }
+
+
+  /* ============================ ELYRIA CITY DETAIL ============================ */
+  function cityDetail(scene) {
+    const block = (ctx, x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+    const outline = (ctx, x, y, w, h, c) => { ctx.strokeStyle = c || 'rgba(22,18,13,.65)'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h); };
+    const shingle = (ctx, x, y, w, h, c1, c2) => {
+      for (let r = 0; r < Math.ceil(h / 8); r++) {
+        for (let q = 0; q < Math.ceil(w / 12); q++) {
+          block(ctx, x + q * 12 + (r % 2) * 6, y + r * 8, 11, 7, (q + r) % 3 ? c1 : c2);
+        }
+      }
+    };
+
+    // ---- Merchant's cosy shop ----
+    tex(scene, 'bld_shop', 210, 170, (ctx, w, h) => {
+      block(ctx, 28, 70, 154, 82, '#6b4c33');
+      block(ctx, 28, 70, 154, 6, '#4b3424');
+      for (let i = 0; i < 4; i++) block(ctx, 32 + i * 38, 76, 5, 76, 'rgba(47,30,19,.55)');
+      // roof and awning
+      ctx.fillStyle = '#4d3027'; ctx.beginPath(); ctx.moveTo(16, 72); ctx.lineTo(54, 34); ctx.lineTo(164, 34); ctx.lineTo(198, 72); ctx.closePath(); ctx.fill();
+      shingle(ctx, 44, 40, 130, 30, '#6e4435', '#814f3a');
+      for (let i = 0; i < 6; i++) {
+        block(ctx, 22 + i * 27, 80, 27, 22, i % 2 ? '#8b5b3f' : '#b98b57');
+        ctx.fillStyle = 'rgba(36,20,15,.35)'; ctx.fillRect(22 + i * 27, 99, 27, 3);
+      }
+      // door and windows
+      block(ctx, 92, 112, 28, 40, '#2b1c13'); block(ctx, 95, 116, 22, 34, '#4b2d1d');
+      block(ctx, 44, 94, 28, 24, '#2a1d15'); block(ctx, 47, 97, 22, 17, '#e8bb6b'); block(ctx, 57, 97, 3, 17, '#6b4524');
+      block(ctx, 144, 94, 28, 24, '#2a1d15'); block(ctx, 147, 97, 22, 17, '#e8bb6b'); block(ctx, 157, 97, 3, 17, '#6b4524');
+      // hanging sign with coin
+      block(ctx, 160, 80, 3, 26, '#3a281b'); block(ctx, 146, 101, 33, 22, '#6e4b2e'); outline(ctx, 146, 101, 33, 22);
+      ctx.fillStyle = '#e6b95e'; ctx.beginPath(); ctx.arc(162, 112, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#8b6427'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(162, 112, 4, 0, Math.PI * 2); ctx.stroke();
+      // stacked crates and barrels
+      block(ctx, 12, 134, 26, 24, '#6b4c2c'); outline(ctx, 12, 134, 26, 24, '#3b2919');
+      block(ctx, 16, 138, 18, 2, '#a47a45'); block(ctx, 16, 148, 18, 2, '#a47a45');
+      block(ctx, 178, 130, 23, 28, '#5a3e28'); block(ctx, 181, 134, 17, 20, '#7b5737');
+      block(ctx, 181, 140, 17, 2, '#3f2a1a');
+    });
+
+    // ---- Stone forge, anvil and furnace ----
+    tex(scene, 'bld_forge', 220, 184, (ctx, w, h) => {
+      block(ctx, 26, 78, 168, 86, '#655d50');
+      for (let r = 0; r < 7; r++) for (let q = 0; q < 10; q++) block(ctx, 29 + q * 16 + (r % 2) * 7, 82 + r * 11, 14, 9, (q + r) % 2 ? '#777061' : '#5b5549');
+      // heavy slate roof
+      ctx.fillStyle = '#3c3c42'; ctx.beginPath(); ctx.moveTo(12, 82); ctx.lineTo(45, 40); ctx.lineTo(176, 40); ctx.lineTo(206, 82); ctx.closePath(); ctx.fill();
+      shingle(ctx, 38, 48, 148, 30, '#50505a', '#5e5d67');
+      // chimney
+      block(ctx, 43, 10, 34, 58, '#4d4740'); block(ctx, 37, 6, 46, 10, '#655d50');
+      for (let r = 0; r < 4; r++) block(ctx, 44, 18 + r * 12, 32, 2, '#393530');
+      // furnace glow
+      block(ctx, 64, 104, 42, 48, '#241d19'); block(ctx, 70, 110, 30, 36, '#c85b2d');
+      block(ctx, 75, 116, 20, 25, '#ffb44c'); block(ctx, 81, 123, 10, 15, '#ffe29a');
+      ctx.fillStyle = 'rgba(255,140,60,.28)'; ctx.beginPath(); ctx.ellipse(85, 135, 42, 26, 0, 0, Math.PI * 2); ctx.fill();
+      // door
+      block(ctx, 132, 112, 34, 52, '#2c2018'); block(ctx, 137, 117, 24, 47, '#4d3422'); block(ctx, 146, 117, 3, 47, '#2a1b12');
+      // anvil outside
+      block(ctx, 184, 148, 28, 8, '#393d43'); block(ctx, 190, 156, 14, 12, '#2f3338'); block(ctx, 181, 138, 32, 10, '#4b5158');
+      ctx.fillStyle = '#7d858d'; ctx.beginPath(); ctx.moveTo(180, 140); ctx.lineTo(206, 140); ctx.lineTo(198, 145); ctx.lineTo(186, 145); ctx.closePath(); ctx.fill();
+      // sparks
+      ['#ffd36b', '#ff8a45', '#fff0b0'].forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(176 + i * 9, 128 - i * 5, 3, 3); });
+    });
+
+    // ---- Enchanter workshop with crooked roof and runes ----
+    tex(scene, 'bld_enchant', 194, 196, (ctx, w, h) => {
+      block(ctx, 35, 92, 126, 78, '#4f4256'); block(ctx, 35, 92, 126, 6, '#352d3b');
+      for (let i = 0; i < 4; i++) block(ctx, 41 + i * 31, 98, 4, 70, 'rgba(33,25,38,.5)');
+      // crooked slate roof
+      ctx.fillStyle = '#4c3562'; ctx.beginPath();
+      ctx.moveTo(12, 96); ctx.lineTo(55, 44); ctx.lineTo(71, 30); ctx.lineTo(144, 43); ctx.lineTo(184, 92); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(166,126,222,.35)'; ctx.lineWidth = 2; ctx.stroke();
+      for (let i = 0; i < 10; i++) block(ctx, 30 + i * 14, 72 - (i % 3) * 6, 12, 4, '#5d4177');
+      // round window and door
+      ctx.fillStyle = '#281f31'; ctx.beginPath(); ctx.arc(68, 126, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9d7be2'; ctx.beginPath(); ctx.arc(68, 126, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#e3d0ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(68, 126, 10, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(68, 110); ctx.lineTo(68, 142); ctx.moveTo(52, 126); ctx.lineTo(84, 126); ctx.stroke();
+      block(ctx, 118, 128, 30, 42, '#271e2f'); block(ctx, 122, 133, 22, 37, '#453454');
+      // rune sign and pipes
+      block(ctx, 138, 84, 4, 36, '#34283e');
+      ctx.strokeStyle = '#b896ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(140, 104, 12, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(140, 96); ctx.lineTo(146, 108); ctx.lineTo(134, 108); ctx.closePath(); ctx.stroke();
+      ['#b695ff', '#e1d2ff', '#8b6cd0'].forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(38 + i * 12, 66 - i * 4, 4, 4); });
+      // crystal apparatus
+      ctx.fillStyle = '#7f5bc4'; ctx.beginPath(); ctx.moveTo(171, 166); ctx.lineTo(164, 146); ctx.lineTo(172, 132); ctx.lineTo(180, 146); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#cdb4ff'; ctx.beginPath(); ctx.moveTo(171, 158); ctx.lineTo(168, 147); ctx.lineTo(172, 140); ctx.lineTo(176, 147); ctx.closePath(); ctx.fill();
+    });
+
+    // ---- Archive / statistics hall with boards ----
+    tex(scene, 'bld_archive', 210, 176, (ctx, w, h) => {
+      block(ctx, 22, 64, 166, 96, '#5d5444'); block(ctx, 22, 64, 166, 7, '#403a30');
+      // flat roof with crenellations
+      block(ctx, 14, 48, 182, 18, '#4a4338');
+      for (let i = 0; i < 7; i++) block(ctx, 20 + i * 27, 38, 18, 12, '#5b5244');
+      // columns
+      [28, 174].forEach((x) => { block(ctx, x, 74, 14, 86, '#857b67'); block(ctx, x - 3, 70, 20, 6, '#a89b81'); block(ctx, x - 2, 156, 18, 6, '#a89b81'); });
+      // door
+      block(ctx, 91, 112, 30, 48, '#32281d'); block(ctx, 96, 118, 20, 42, '#5c4630');
+      ctx.strokeStyle = '#8b6c42'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(106, 118); ctx.lineTo(106, 160); ctx.stroke();
+      // achievement boards and windows
+      [[55, 86], [137, 86]].forEach(([x, y]) => {
+        block(ctx, x, y, 22, 30, '#2d241b'); block(ctx, x + 3, y + 4, 16, 22, '#a08051');
+        for (let i = 0; i < 3; i++) block(ctx, x + 6, y + 7 + i * 6, 10, 2, '#5b4327');
+      });
+      block(ctx, 58, 130, 26, 32, '#33291e'); block(ctx, 62, 134, 18, 24, '#d9b36b');
+      block(ctx, 130, 130, 26, 32, '#33291e'); block(ctx, 134, 134, 18, 24, '#d9b36b');
+      // hanging plaques
+      for (let i = 0; i < 3; i++) block(ctx, 146 + i * 12, 50, 8, 14, i % 2 ? '#7b643f' : '#a78955');
+    });
+
+    // ---- Mage tower / hall of arts ----
+    tex(scene, 'bld_tower', 178, 232, (ctx, w, h) => {
+      block(ctx, 46, 84, 86, 132, '#54495f'); block(ctx, 46, 84, 86, 7, '#3a3243');
+      for (let i = 0; i < 5; i++) block(ctx, 48 + i * 18, 91, 3, 125, 'rgba(35,28,44,.45)');
+      // tall conical roof
+      ctx.fillStyle = '#453061'; ctx.beginPath(); ctx.moveTo(32, 88); ctx.lineTo(89, 8); ctx.lineTo(146, 88); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(176,139,230,.4)'; ctx.lineWidth = 2; ctx.stroke();
+      for (let i = 0; i < 6; i++) block(ctx, 52 + i * 13, 72 - i * 2, 10, 4, '#60447f');
+      // glowing windows
+      [[66, 112], [112, 112], [66, 154], [112, 154]].forEach(([x, y], i) => {
+        block(ctx, x, y, 20, 26, '#2b2136'); block(ctx, x + 3, y + 3, 14, 20, i % 2 ? '#9d83dd' : '#c9b5ff');
+        block(ctx, x + 9, y + 3, 2, 20, '#4d3a6a');
+      });
+      block(ctx, 79, 188, 24, 28, '#2a2033'); block(ctx, 83, 191, 16, 25, '#4f3b63');
+      // hanging book sign
+      block(ctx, 139, 98, 3, 28, '#37283f'); block(ctx, 126, 122, 30, 24, '#5f4776'); outline(ctx, 126, 122, 30, 24, '#2e2138');
+      block(ctx, 132, 128, 7, 12, '#d6c2ff'); block(ctx, 140, 128, 10, 12, '#9a7fd4');
+      // floating rune
+      ctx.strokeStyle = '#cbb2ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(89, 22, 12, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#e6dcff'; ctx.fillRect(87, 16, 4, 12); ctx.fillRect(83, 20, 12, 4);
+    });
+
+    // ---- Vault ----
+    tex(scene, 'bld_vault', 184, 164, (ctx, w, h) => {
+      block(ctx, 28, 66, 128, 84, '#59564b');
+      for (let r = 0; r < 6; r++) for (let q = 0; q < 7; q++) block(ctx, 31 + q * 18 + (r % 2) * 8, 70 + r * 13, 16, 11, (q + r) % 2 ? '#6c6859' : '#514e44');
+      // bronze dome
+      ctx.fillStyle = '#4e4132'; ctx.beginPath(); ctx.ellipse(92, 64, 66, 34, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#69583f'; ctx.beginPath(); ctx.ellipse(92, 61, 58, 26, 0, Math.PI, Math.PI * 2); ctx.fill();
+      block(ctx, 88, 30, 8, 16, '#8b7449'); block(ctx, 82, 24, 20, 8, '#b19055');
+      // great iron door
+      block(ctx, 70, 88, 44, 62, '#27272a'); block(ctx, 75, 93, 34, 57, '#42454b');
+      ctx.strokeStyle = '#1d1e20'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(92, 121, 21, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#7d8288'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(92, 121, 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(92, 110); ctx.lineTo(92, 132); ctx.moveTo(81, 121); ctx.lineTo(103, 121); ctx.stroke();
+      block(ctx, 90, 119, 4, 4, '#d8b26a');
+      // coin sign
+      block(ctx, 147, 86, 3, 28, '#3c3021'); ctx.fillStyle = '#caa35a'; ctx.beginPath(); ctx.arc(150, 116, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#6e5227'; ctx.fillRect(146, 111, 8, 2); ctx.fillRect(146, 117, 8, 2);
+      block(ctx, 28, 150, 12, 12, '#796d55'); block(ctx, 146, 150, 12, 12, '#796d55');
+    });
+
+    // ---- Chronicle house (Maren) ----
+    tex(scene, 'bld_chronicle', 176, 164, (ctx, w, h) => {
+      block(ctx, 32, 76, 112, 74, '#574a3b');
+      ctx.fillStyle = '#3b2d2d'; ctx.beginPath(); ctx.moveTo(18, 80); ctx.lineTo(54, 38); ctx.lineTo(122, 38); ctx.lineTo(158, 80); ctx.closePath(); ctx.fill();
+      shingle(ctx, 44, 46, 94, 28, '#4e3838', '#5d4441');
+      block(ctx, 55, 20, 14, 28, '#4a3b31'); block(ctx, 51, 18, 22, 6, '#65513f');
+      // arched window
+      block(ctx, 50, 98, 26, 24, '#2a201a'); ctx.fillStyle = '#edc77b'; ctx.beginPath(); ctx.arc(63, 101, 9, Math.PI, Math.PI * 2); ctx.fill(); block(ctx, 54, 101, 18, 17, '#edc77b');
+      block(ctx, 62, 101, 2, 17, '#6a4b2f');
+      block(ctx, 102, 98, 26, 24, '#2a201a'); block(ctx, 106, 102, 18, 16, '#edc77b'); block(ctx, 114, 102, 2, 16, '#6a4b2f');
+      block(ctx, 78, 124, 24, 26, '#2b1e16'); block(ctx, 82, 128, 16, 22, '#523623');
+      // bookshelf sign
+      block(ctx, 140, 88, 3, 30, '#36281d'); block(ctx, 126, 114, 32, 30, '#614428'); outline(ctx, 126, 114, 32, 30);
+      ['#b58f58', '#8b5e45', '#c4a86b'].forEach((c, i) => block(ctx, 131 + i * 7, 120, 5, 18, c));
+    });
+
+    // ---- Gate temple behind the dungeon portal ----
+    tex(scene, 'bld_depths', 224, 206, (ctx, w, h) => {
+      // dark arch temple
+      block(ctx, 30, 80, 164, 96, '#3f394b');
+      for (let r = 0; r < 5; r++) for (let q = 0; q < 8; q++) block(ctx, 34 + q * 19 + (r % 2) * 9, 84 + r * 17, 17, 14, (q + r) % 2 ? '#4a4357' : '#393344');
+      // stepped roof
+      block(ctx, 18, 64, 188, 20, '#2f2a3a'); block(ctx, 36, 46, 152, 20, '#383146'); block(ctx, 62, 30, 100, 18, '#423a54');
+      [40, 178].forEach((x) => { block(ctx, x, 60, 14, 116, '#5a5269'); block(ctx, x - 4, 56, 22, 7, '#746a87'); });
+      // giant arch
+      ctx.fillStyle = '#1d1a24'; ctx.beginPath(); ctx.moveTo(78, 176); ctx.lineTo(78, 117); ctx.arc(112, 117, 34, Math.PI, Math.PI * 2); ctx.lineTo(146, 176); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#7c679d'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(112, 117, 30, Math.PI, Math.PI * 2); ctx.stroke();
+      // purple crystal focus
+      ctx.fillStyle = '#6a4b9a'; ctx.beginPath(); ctx.moveTo(112, 98); ctx.lineTo(103, 119); ctx.lineTo(112, 136); ctx.lineTo(121, 119); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#c9afff'; ctx.beginPath(); ctx.moveTo(112, 104); ctx.lineTo(108, 119); ctx.lineTo(112, 129); ctx.lineTo(116, 119); ctx.closePath(); ctx.fill();
+      // runes
+      ['#a98fe0', '#d6c5ff'].forEach((c, j) => { ctx.fillStyle = c; for (let i = 0; i < 4; i++) ctx.fillRect(58 + j * 108, 92 + i * 11, 6, 3); });
+      // steps
+      block(ctx, 66, 176, 92, 8, '#5c5468'); block(ctx, 58, 184, 108, 8, '#4c4558');
+    });
+
+    // ---- Decorative props ----
+    tex(scene, 'bench', 74, 40, (ctx, w, h) => {
+      block(ctx, 8, 18, 58, 7, '#6d4a2b'); block(ctx, 8, 12, 58, 5, '#875d36');
+      block(ctx, 13, 25, 6, 12, '#4a321d'); block(ctx, 55, 25, 6, 12, '#4a321d');
+      block(ctx, 10, 27, 54, 3, '#3e2a18');
+    });
+    tex(scene, 'lamp_post', 36, 98, (ctx, w, h) => {
+      block(ctx, 16, 26, 5, 68, '#3b3025'); block(ctx, 12, 90, 13, 5, '#544432');
+      block(ctx, 8, 16, 21, 22, '#3d3428'); block(ctx, 11, 19, 15, 16, '#ffd27a');
+      ctx.fillStyle = 'rgba(255,210,120,.35)'; ctx.beginPath(); ctx.arc(18, 27, 17, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#64513a'; ctx.beginPath(); ctx.moveTo(5, 17); ctx.lineTo(18, 8); ctx.lineTo(32, 17); ctx.closePath(); ctx.fill();
+    });
+    tex(scene, 'fountain', 132, 106, (ctx, w, h) => {
+      ctx.fillStyle = '#4b4840'; ctx.beginPath(); ctx.ellipse(66, 72, 58, 25, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7d7666'; ctx.lineWidth = 8; ctx.beginPath(); ctx.ellipse(66, 67, 55, 22, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#2b5c70'; ctx.beginPath(); ctx.ellipse(66, 67, 49, 18, 0, 0, Math.PI * 2); ctx.fill();
+      block(ctx, 59, 38, 15, 30, '#706858'); block(ctx, 54, 34, 25, 7, '#8f856f');
+      ctx.fillStyle = '#5fa3b8'; ctx.beginPath(); ctx.ellipse(66, 34, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(165,224,240,.75)'; ctx.lineWidth = 3;
+      [[66, 34, 46, 54], [66, 34, 86, 54], [66, 34, 66, 58]].forEach(([x1, y1, x2, y2]) => { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2, y1 - 18, x2, y2); ctx.stroke(); });
+      ctx.strokeStyle = 'rgba(200,245,255,.45)'; ctx.lineWidth = 1;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.ellipse(66, 71, 22 + i * 8, 7 + i * 3, 0, 0.2, 2.7); ctx.stroke(); }
+    });
+    tex(scene, 'crate', 46, 44, (ctx, w, h) => {
+      block(ctx, 4, 8, 38, 32, '#73522f'); outline(ctx, 4, 8, 38, 32, '#3d2a18');
+      block(ctx, 7, 11, 32, 3, '#a57945'); block(ctx, 7, 34, 32, 3, '#a57945');
+      ctx.strokeStyle = '#a57945'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, 12); ctx.lineTo(38, 36); ctx.moveTo(38, 12); ctx.lineTo(8, 36); ctx.stroke();
+      block(ctx, 4, 4, 38, 5, '#5a3e24');
+    });
+    tex(scene, 'barrel', 42, 50, (ctx, w, h) => {
+      block(ctx, 8, 10, 26, 34, '#62452b'); block(ctx, 5, 14, 32, 5, '#85603a'); block(ctx, 5, 34, 32, 5, '#85603a');
+      block(ctx, 9, 8, 24, 4, '#4b3420'); block(ctx, 9, 42, 24, 3, '#4b3420');
+      ctx.strokeStyle = '#3b2a1a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(12, 11); ctx.lineTo(12, 43); ctx.moveTo(30, 11); ctx.lineTo(30, 43); ctx.stroke();
+    });
+    tex(scene, 'cart', 112, 76, (ctx, w, h) => {
+      block(ctx, 14, 30, 78, 20, '#6b4b2c'); block(ctx, 14, 26, 78, 6, '#8c653a');
+      block(ctx, 20, 20, 5, 12, '#85603a'); block(ctx, 82, 20, 5, 12, '#85603a');
+      ctx.strokeStyle = '#3c2b1b'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(90, 40); ctx.lineTo(106, 34); ctx.lineTo(106, 68); ctx.stroke();
+      [42, 84].forEach((x) => { ctx.fillStyle = '#3a2a1a'; ctx.beginPath(); ctx.arc(x, 56, 14, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#8a6b41'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, 56, 8, 0, Math.PI * 2); ctx.stroke(); });
+      block(ctx, 18, 12, 22, 15, '#5a3d24'); block(ctx, 42, 10, 18, 17, '#7a5733');
+    });
+    tex(scene, 'tent', 112, 92, (ctx, w, h) => {
+      ctx.fillStyle = '#6f3e39'; ctx.beginPath(); ctx.moveTo(56, 8); ctx.lineTo(104, 78); ctx.lineTo(8, 78); ctx.closePath(); ctx.fill();
+      for (let i = 0; i < 4; i++) { ctx.fillStyle = i % 2 ? '#a97f57' : '#7d4b41'; ctx.beginPath(); ctx.moveTo(56, 8); ctx.lineTo(30 + i * 20, 78); ctx.lineTo(38 + i * 20, 78); ctx.closePath(); ctx.fill(); }
+      block(ctx, 48, 52, 16, 26, '#30201a');
+      ctx.strokeStyle = '#4b321f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(10, 78); ctx.lineTo(6, 88); ctx.moveTo(102, 78); ctx.lineTo(106, 88); ctx.stroke();
+    });
+    tex(scene, 'crystal', 48, 76, (ctx, w, h) => {
+      ctx.fillStyle = '#4e3f73'; ctx.beginPath(); ctx.moveTo(24, 4); ctx.lineTo(38, 34); ctx.lineTo(31, 68); ctx.lineTo(17, 68); ctx.lineTo(10, 34); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#8f75c9'; ctx.beginPath(); ctx.moveTo(24, 8); ctx.lineTo(31, 34); ctx.lineTo(26, 64); ctx.lineTo(18, 64); ctx.lineTo(15, 34); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(220,205,255,.8)'; ctx.beginPath(); ctx.moveTo(24, 12); ctx.lineTo(26, 34); ctx.lineTo(22, 56); ctx.lineTo(19, 34); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#65518a'; ctx.beginPath(); ctx.moveTo(8, 58); ctx.lineTo(16, 40); ctx.lineTo(21, 68); ctx.closePath(); ctx.fill();
+    });
+    tex(scene, 'brazier', 48, 64, (ctx, w, h) => {
+      block(ctx, 16, 34, 16, 24, '#3b3530'); block(ctx, 10, 56, 28, 5, '#544b42');
+      ctx.fillStyle = '#4d4740'; ctx.beginPath(); ctx.ellipse(24, 34, 18, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ff8a42'; ctx.beginPath(); ctx.moveTo(24, 8); ctx.quadraticCurveTo(36, 24, 24, 36); ctx.quadraticCurveTo(12, 24, 24, 8); ctx.fill();
+      ctx.fillStyle = '#ffe29a'; ctx.beginPath(); ctx.moveTo(24, 17); ctx.quadraticCurveTo(30, 26, 24, 33); ctx.quadraticCurveTo(18, 26, 24, 17); ctx.fill();
+    });
+    tex(scene, 'flowerbed', 84, 34, (ctx, w, h) => {
+      block(ctx, 4, 20, 76, 9, '#5a422c'); block(ctx, 8, 16, 68, 5, '#3f2f20');
+      for (let i = 0; i < 12; i++) { const x = 9 + i * 6, y = 12 + (i % 3) * 3; ctx.fillStyle = ['#d08a9d', '#e5c36c', '#d7d3b2', '#ad87c7'][i % 4]; ctx.fillRect(x, y, 4, 4); ctx.fillStyle = '#4e7a4e'; ctx.fillRect(x + 1, y + 4, 2, 5); }
+    });
+    tex(scene, 'bridge', 138, 56, (ctx, w, h) => {
+      block(ctx, 6, 24, 126, 14, '#74502f');
+      for (let i = 0; i < 9; i++) block(ctx, 8 + i * 14, 25, 12, 11, i % 2 ? '#855e37' : '#68472a');
+      block(ctx, 6, 20, 126, 5, '#9a7145'); block(ctx, 6, 37, 126, 4, '#4c3420');
+      [10, 122].forEach((x) => block(ctx, x, 6, 5, 42, '#4b3420'));
+      block(ctx, 6, 8, 126, 4, '#5e4027');
+    });
+    tex(scene, 'signpost', 62, 88, (ctx, w, h) => {
+      block(ctx, 28, 20, 6, 62, '#4a3421'); block(ctx, 18, 80, 26, 4, '#5d432b');
+      block(ctx, 4, 20, 44, 16, '#6a4b2d'); ctx.fillStyle = '#6a4b2d'; ctx.beginPath(); ctx.moveTo(4, 20); ctx.lineTo(4, 36); ctx.lineTo(0, 28); ctx.closePath(); ctx.fill();
+      block(ctx, 18, 42, 42, 16, '#5b4028'); ctx.fillStyle = '#5b4028'; ctx.beginPath(); ctx.moveTo(60, 42); ctx.lineTo(60, 58); ctx.lineTo(62, 50); ctx.closePath(); ctx.fill();
+      ['#d9c49a', '#c4ab7c'].forEach((c, j) => { ctx.strokeStyle = c; ctx.lineWidth = 2; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(12 + j * 8, 25 + j * 22 + i * 4); ctx.lineTo(36 + j * 8, 25 + j * 22 + i * 4); ctx.stroke(); } });
+    });
+    tex(scene, 'banner', 44, 94, (ctx, w, h) => {
+      block(ctx, 20, 4, 4, 82, '#4c3824'); block(ctx, 8, 8, 28, 4, '#73553a');
+      ctx.fillStyle = '#633c3d'; ctx.beginPath(); ctx.moveTo(12, 12); ctx.lineTo(32, 12); ctx.lineTo(32, 72); ctx.lineTo(22, 64); ctx.lineTo(12, 72); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#c9a96b'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(22, 36, 7, 0, Math.PI * 2); ctx.stroke();
+      block(ctx, 21, 30, 2, 12, '#c9a96b'); block(ctx, 17, 34, 10, 2, '#c9a96b');
+    });
+    tex(scene, 'statue', 54, 100, (ctx, w, h) => {
+      block(ctx, 8, 84, 38, 10, '#615a4c'); block(ctx, 13, 78, 28, 7, '#807765');
+      block(ctx, 20, 42, 14, 38, '#7a7262'); block(ctx, 16, 24, 22, 20, '#8b8270');
+      ctx.fillStyle = '#9a917d'; ctx.beginPath(); ctx.arc(27, 20, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#6d6555'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(20, 46); ctx.lineTo(10, 62); ctx.moveTo(34, 46); ctx.lineTo(40, 64); ctx.stroke();
+      ctx.strokeStyle = 'rgba(190,180,150,.6)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(18, 30); ctx.lineTo(16, 74); ctx.stroke();
+    });
+    tex(scene, 'bookshelf', 54, 78, (ctx, w, h) => {
+      block(ctx, 4, 8, 46, 64, '#4d3522'); block(ctx, 7, 11, 40, 58, '#2d2016');
+      for (let r = 0; r < 3; r++) { block(ctx, 6, 28 + r * 18, 42, 3, '#6c4a2c'); for (let i = 0; i < 6; i++) block(ctx, 9 + i * 6, 15 + r * 18, 4, 12, ['#a05c4a', '#54718c', '#a58b4a', '#6d8a60'][i % 4]); }
+    });
+    tex(scene, 'anvil', 50, 38, (ctx, w, h) => {
+      block(ctx, 16, 24, 18, 10, '#34383e'); block(ctx, 12, 32, 26, 4, '#25282d');
+      ctx.fillStyle = '#4d555e'; ctx.beginPath(); ctx.moveTo(4, 14); ctx.lineTo(44, 14); ctx.lineTo(32, 24); ctx.lineTo(16, 24); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#79838d'; ctx.beginPath(); ctx.moveTo(6, 14); ctx.lineTo(42, 14); ctx.lineTo(39, 18); ctx.lineTo(9, 18); ctx.closePath(); ctx.fill();
+    });
+
+    // ---- Training yard floor ----
+    tex(scene, 'training_yard', 440, 260, (ctx, w, h) => {
+      ctx.fillStyle = 'rgba(38,31,23,.86)'; ctx.beginPath(); ctx.ellipse(220, 130, 210, 118, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(83,66,43,.65)'; ctx.beginPath(); ctx.ellipse(220, 128, 196, 106, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 130; i++) {
+        const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random());
+        const x = 220 + Math.cos(a) * r * 186, y = 128 + Math.sin(a) * r * 98;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(116,91,56,.35)' : 'rgba(45,35,25,.35)';
+        ctx.fillRect(x, y, 3 + Math.random() * 4, 2 + Math.random() * 3);
+      }
+      ctx.strokeStyle = 'rgba(173,137,79,.55)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(220, 128, 198, 108, 0, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        const x = 220 + Math.cos(a) * 200, y = 128 + Math.sin(a) * 110;
+        ctx.fillStyle = '#4a3722'; ctx.fillRect(x - 3, y - 14, 6, 26);
+        ctx.fillStyle = '#d3aa61'; ctx.fillRect(x - 3, y - 18, 6, 6);
+      }
+    });
+
+    // ---- Training dummies ----
+    const dummyBase = (ctx, w, h, straw) => {
+      block(ctx, 12, h - 12, 26, 6, '#4a3825');
+      block(ctx, 23, 30, 5, h - 40, '#5a4228');
+      block(ctx, 8, 48, 35, 5, '#5a4228');
+      ctx.fillStyle = straw ? '#b99551' : '#75604a'; ctx.beginPath(); ctx.ellipse(25, 30, 13, 16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = straw ? '#7e6233' : '#4f4033'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(16, 22); ctx.lineTo(34, 38); ctx.moveTo(34, 22); ctx.lineTo(16, 38); ctx.stroke();
+      ctx.fillStyle = straw ? '#d1af6d' : '#8e7659'; ctx.beginPath(); ctx.arc(25, 18, 9, 0, Math.PI * 2); ctx.fill();
+    };
+    tex(scene, 'dummy_wood', 50, 94, (ctx, w, h) => {
+      dummyBase(ctx, w, h, true);
+      ctx.strokeStyle = '#7a5d31'; ctx.lineWidth = 2; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(15 + i * 5, 20); ctx.lineTo(12 + i * 5, 39); ctx.stroke(); }
+      block(ctx, 11, 44, 28, 3, '#dbc184');
+    });
+    tex(scene, 'dummy_armor', 54, 96, (ctx, w, h) => {
+      dummyBase(ctx, w, h, false);
+      ctx.fillStyle = '#626b73'; ctx.beginPath(); ctx.moveTo(10, 30); ctx.lineTo(44, 30); ctx.lineTo(38, 44); ctx.lineTo(16, 44); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#a4afb8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(15, 33); ctx.lineTo(39, 33); ctx.stroke();
+      block(ctx, 13, 34, 28, 3, '#394148'); block(ctx, 24, 30, 3, 14, '#87939b');
+      ctx.fillStyle = '#7b858d'; ctx.beginPath(); ctx.arc(27, 18, 12, 0, Math.PI * 2); ctx.fill();
+      block(ctx, 21, 13, 12, 3, '#394148');
+    });
+    tex(scene, 'dummy_arcane', 54, 98, (ctx, w, h) => {
+      dummyBase(ctx, w, h, false);
+      ctx.fillStyle = '#4a3b66'; ctx.beginPath(); ctx.ellipse(27, 32, 16, 18, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#b79cff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(27, 32, 10, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(27, 22); ctx.lineTo(35, 38); ctx.lineTo(19, 38); ctx.closePath(); ctx.stroke();
+      ctx.fillStyle = '#8d73d0'; ctx.beginPath(); ctx.arc(27, 18, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#dfd4ff'; ctx.fillRect(23, 12, 3, 4); ctx.fillRect(29, 20, 4, 3);
+      ['#c7b5ff', '#8f78cf'].forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(8 + i * 36, 12 + i * 8, 4, 4); });
+    });
+    tex(scene, 'dummy_crit', 54, 98, (ctx, w, h) => {
+      dummyBase(ctx, w, h, false);
+      ctx.fillStyle = '#593435'; ctx.beginPath(); ctx.ellipse(27, 32, 16, 18, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c9a267'; ctx.beginPath(); ctx.arc(27, 32, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#7d3f3b'; ctx.beginPath(); ctx.arc(27, 32, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e5c184'; ctx.beginPath(); ctx.arc(27, 32, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e2b16c'; ctx.beginPath(); ctx.arc(27, 18, 11, 0, Math.PI * 2); ctx.fill();
+      block(ctx, 22, 16, 10, 4, '#6b3733'); block(ctx, 24, 15, 6, 6, '#c94f4a');
+    });
+
+    // ---- Faceless citizens, two walk frames each ----
+    for (let v = 0; v < 5; v++) {
+      for (let f = 0; f < 2; f++) {
+        tex(scene, 'resident_' + v + '_' + f, 30, 46, (ctx, w, h) => {
+          const cloak = ['#17191e', '#1c1b20', '#13171c', '#201a1c', '#181e1b'][v];
+          const trim = ['#2c3038', '#34303a', '#283238', '#392e31', '#2c3832'][v];
+          const step = f ? 2 : -2;
+          ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(15, 42, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = cloak; ctx.beginPath(); ctx.moveTo(8, 20); ctx.lineTo(22, 20); ctx.lineTo(25, 39); ctx.lineTo(5, 39); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = trim; ctx.fillRect(8, 24, 14, 3);
+          ctx.fillStyle = cloak; ctx.beginPath(); ctx.arc(15, 14, 8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#08090b'; ctx.beginPath(); ctx.arc(15, 14, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = cloak; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(9, 25); ctx.lineTo(6 + step, 36); ctx.moveTo(21, 25); ctx.lineTo(24 - step, 36); ctx.stroke();
+          ctx.strokeStyle = '#0e1013'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(12, 38); ctx.lineTo(11 + step, 44); ctx.moveTo(18, 38); ctx.lineTo(19 - step, 44); ctx.stroke();
+          if (v === 4) { ctx.fillStyle = '#3d3528'; ctx.fillRect(20, 22, 4, 12); }
+          if (v === 3) { ctx.fillStyle = trim; ctx.beginPath(); ctx.moveTo(15, 2); ctx.lineTo(23, 8); ctx.lineTo(15, 12); ctx.lineTo(7, 8); ctx.closePath(); ctx.fill(); }
+        });
+      }
+    }
+  }
+
   function build(scene) {
     ground(scene);
     cityGround(scene);
     props(scene);
+    cityDetail(scene);
     dungeonProps(scene);
     characters(scene);
     enemies(scene);
@@ -1279,5 +1780,5 @@
     }
   }
 
-  ROL.textures = { build, tex };
+  ROL.textures = { build, tex, pixelate };
 })();

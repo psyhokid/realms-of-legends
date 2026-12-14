@@ -27,13 +27,15 @@
           { id: 'potion_hp', q: 2 },
           { id: 'potion_mp', q: 1 }
         ],
-        equip: { weapon: 'rusty_blade', armor: 'traveler_coat', trinket: null },
+        equip: { weapon: 'rusty_blade', helmet: null, chest: 'traveler_coat', gloves: null, boots: null, ring: null, amulet: null, aura: null },
         skills: {},
+        spells: {},
         loadout: [null, null, null, null],
         ultimate: null,
         attr: { str: 0, agi: 0, int: 0, per: 0, vit: 0, spi: 0 },
         attrResets: 0,
         upgrades: { weapon: 0, armor: 0 },
+        forged: {},
         mastery: {},
         taught: [],
         pos: { x: ROL.world.playerStart.x, y: ROL.world.playerStart.y }
@@ -42,8 +44,12 @@
       flags: { bosses: {}, dungeons: {}, difficulties: {}, regions: {}, rewards: [], achievements: [], seenIntro: false, seenElyria: false, clearedCount: 0 },
       quests: { current: 'q1', done: [], progress: { q1: 0 }, ready: null },
       stats: { kills: 0, deaths: 0, playtime: 0 },
-      settings: { lang: 'ru', lefty: false, autoAim: true }
+      settings: {
+        lang: 'ru', lefty: false, autoAim: true,
+        keybinds: ROL.controls ? ROL.controls.defaults() : {}
+      }
     };
+    if (ROL.statbook) ROL.statbook.normalize(st);
     const s = ROL.progress.stats(st);
     st.player.hp = s.maxHp;
     st.player.mp = s.maxMp;
@@ -125,6 +131,7 @@
   function beginGame(state) {
     ROL.audio.unlock();
     ROL.game.start(state);
+    if (ROL.orientation) ROL.orientation.refresh();
     if (ROL.tg && ROL.tg.backButton) {
       ROL.tg.backButton(true, () => {
         if (ROL.ui.isOpen()) ROL.ui.closePanel();
@@ -177,25 +184,8 @@
   }
 
   function wireKeyboard() {
-    window.addEventListener('keydown', (e) => {
-      if (e.repeat) return;
-      const st = ROL.state && ROL.state.data;
-      if (!st) return;
-      const k = e.key.toLowerCase();
-      if (e.key === 'Escape') {
-        if (ROL.ui.lockedOpen) return;
-        e.preventDefault();
-        if (ROL.ui.isOpen()) ROL.ui.closePanel();
-        else ROL.ui.openPanel('pause');
-        return;
-      }
-      if (ROL.ui.isOpen()) return;
-      if (k === 'i') { e.preventDefault(); ROL.ui.openPanel('inventory'); }
-      else if (k === 'c') { e.preventDefault(); ROL.ui.openPanel('character'); }
-      else if (k === 'k') { e.preventDefault(); ROL.ui.openPanel('skills'); }
-      else if (k === 'm') { e.preventDefault(); ROL.ui.openPanel('map'); }
-      else if (e.key === ' ') e.preventDefault();
-    });
+    /* Keyboard handling lives in ROL.controls so rebinding, conflict checks
+       and panel shortcuts all read from the same saved map. */
   }
 
   function init() {

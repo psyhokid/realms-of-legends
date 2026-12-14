@@ -236,6 +236,118 @@
       vignette(ctx);
     },
 
+    drowned_abbey(ctx) {
+      sky(ctx, ['#041318', '#062a32', '#0a4048']);
+      // shafts of pale water light
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = 'rgba(140,230,235,' + (0.04 + i * 0.012) + ')';
+        ctx.beginPath();
+        ctx.moveTo(22 + i * 42, 0); ctx.lineTo(52 + i * 42, 0);
+        ctx.lineTo(82 + i * 30, H); ctx.lineTo(42 + i * 34, H); ctx.closePath(); ctx.fill();
+      }
+      // sunken gothic arches
+      const arch = (x, y, w, h, col) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x, y + h * 0.35);
+        ctx.quadraticCurveTo(x + w / 2, y - h * 0.1, x + w, y + h * 0.35);
+        ctx.lineTo(x + w, y + h); ctx.stroke();
+      };
+      arch(ctx, 24, 38, 54, 60, '#123f46');
+      arch(ctx, 114, 38, 54, 60, '#123f46');
+      arch(ctx, 56, 48, 80, 50, '#0c3038');
+      R(ctx, 36, 90, 120, 4, 'rgba(120,220,225,0.14)');
+      // floating bell
+      ctx.strokeStyle = '#8fd8df'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(96, 16); ctx.lineTo(96, 38); ctx.stroke();
+      P(ctx, [[82, 52], [88, 38], [104, 38], [110, 52], [104, 56], [88, 56]], '#7faeb0');
+      R(ctx, 92, 55, 8, 3, '#d5f5ee');
+      glow(ctx, 96, 48, 18, 'rgba(140,235,230,0.28)');
+      // abbess
+      const cx = 96, by = 96;
+      P(ctx, [[cx - 20, by], [cx - 11, by - 42], [cx + 11, by - 42], [cx + 20, by]], '#0a2b30');
+      R(ctx, cx - 8, by - 55, 16, 15, '#0d353a');
+      P(ctx, [[cx - 11, by - 55], [cx, by - 76], [cx + 11, by - 55]], '#17494c');
+      R(ctx, cx - 12, by - 47, 24, 4, '#8fd8df');
+      glow(ctx, cx, by - 48, 13, 'rgba(150,245,235,0.3)');
+      eyes(ctx, cx, by - 48, 3.5, '#d8fff8', 1.2);
+      // ripples and drifting motes
+      for (let i = 0; i < 3; i++) {
+        ctx.strokeStyle = 'rgba(140,230,230,0.12)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.ellipse(cx, 100 + i * 3, 38 + i * 8, 4 + i, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      for (let i = 0; i < 24; i++) {
+        ctx.fillStyle = 'rgba(190,245,240,' + (0.18 + Math.random() * 0.45).toFixed(2) + ')';
+        ctx.fillRect(Math.random() * W, 30 + Math.random() * 74, 1.4, 1.4);
+      }
+      vignette(ctx);
+    },
+
+    obsidian_pit(ctx) {
+      sky(ctx, ['#100604', '#2a0d06', '#451508']);
+      glow(ctx, 96, 104, 70, 'rgba(255,100,30,0.32)');
+      // jagged pit rim and glass shards
+      P(ctx, [[0, 86], [28, 70], [48, 82], [74, 62], [102, 80], [132, 64], [158, 80], [192, 68], [192, 108], [0, 108]], '#160a07');
+      const shard = (x, h, w) => {
+        P(ctx, [[x, 96], [x + w / 2, 96 - h], [x + w, 96]], '#24100b');
+        P(ctx, [[x + w * 0.3, 96], [x + w / 2, 96 - h * 0.6], [x + w * 0.55, 96]], '#3b180f');
+      };
+      shard(8, 46, 13); shard(36, 66, 16); shard(146, 58, 16); shard(172, 40, 12);
+      // molten cracks
+      ctx.strokeStyle = 'rgba(255,120,40,0.8)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(12, 104); ctx.lineTo(38, 96); ctx.lineTo(54, 102); ctx.lineTo(74, 94); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(120, 104); ctx.lineTo(142, 96); ctx.lineTo(166, 102); ctx.lineTo(184, 94); ctx.stroke();
+      // colossus
+      const cx = 96, by = 94;
+      P(ctx, [[cx - 24, by], [cx - 18, by - 48], [cx + 18, by - 48], [cx + 24, by]], '#120806');
+      P(ctx, [[cx - 18, by - 40], [cx - 34, by - 24], [cx - 26, by - 18], [cx - 13, by - 32]], '#1c0c08');
+      P(ctx, [[cx + 18, by - 40], [cx + 34, by - 24], [cx + 26, by - 18], [cx + 13, by - 32]], '#1c0c08');
+      R(ctx, cx - 10, by - 62, 20, 16, '#1b0b08');
+      P(ctx, [[cx - 13, by - 62], [cx, by - 76], [cx + 13, by - 62]], '#2b100a');
+      glow(ctx, cx, by - 54, 16, 'rgba(255,125,45,0.3)');
+      eyes(ctx, cx, by - 55, 4, '#ffb066', 1.5);
+      // embers
+      for (let i = 0; i < 28; i++) {
+        ctx.fillStyle = 'rgba(255,' + (110 + Math.floor(Math.random() * 80)) + ',45,' + (0.24 + Math.random() * 0.55).toFixed(2) + ')';
+        ctx.fillRect(Math.random() * W, 26 + Math.random() * 74, 1.5, 1.5);
+      }
+      vignette(ctx);
+    },
+
+    mirror_sanctum(ctx) {
+      sky(ctx, ['#07050f', '#160c26', '#281642']);
+      // mirrored arch panels
+      for (let i = 0; i < 4; i++) {
+        const x = 14 + i * 46, y = 20 + (i % 2) * 12;
+        R(ctx, x, y, 32, 68, i % 2 ? '#1c1230' : '#21163a');
+        ctx.strokeStyle = 'rgba(205,180,255,0.25)'; ctx.lineWidth = 1;
+        ctx.strokeRect(x + 3, y + 3, 26, 62);
+        ctx.beginPath(); ctx.moveTo(x + 16, y + 4); ctx.lineTo(x + 16, y + 64); ctx.stroke();
+      }
+      // cracked central mirror
+      R(ctx, 70, 24, 52, 66, '#100a1c');
+      ctx.strokeStyle = 'rgba(226,210,255,0.42)'; ctx.lineWidth = 2;
+      ctx.strokeRect(74, 28, 44, 58);
+      ctx.strokeStyle = 'rgba(226,210,255,0.5)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(88, 28); ctx.lineTo(95, 44); ctx.lineTo(84, 55); ctx.lineTo(94, 72); ctx.lineTo(90, 86); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(112, 28); ctx.lineTo(105, 42); ctx.lineTo(116, 58); ctx.lineTo(108, 76); ctx.stroke();
+      glow(ctx, 96, 58, 34, 'rgba(190,160,255,0.2)');
+      // queen silhouette
+      const cx = 96, by = 96;
+      P(ctx, [[cx - 18, by], [cx - 10, by - 40], [cx + 10, by - 40], [cx + 18, by]], '#160d25');
+      R(ctx, cx - 8, by - 54, 16, 15, '#1b112d');
+      P(ctx, [[cx - 12, by - 54], [cx - 6, by - 68], [cx - 2, by - 54]], '#cbb6ef');
+      P(ctx, [[cx - 4, by - 54], [cx, by - 72], [cx + 4, by - 54]], '#e5d8ff');
+      P(ctx, [[cx + 2, by - 54], [cx + 6, by - 68], [cx + 12, by - 54]], '#cbb6ef');
+      glow(ctx, cx, by - 48, 12, 'rgba(220,200,255,0.3)');
+      eyes(ctx, cx, by - 48, 3.5, '#f0e8ff', 1.2);
+      // silver shards
+      for (let i = 0; i < 20; i++) {
+        ctx.fillStyle = 'rgba(220,205,255,' + (0.2 + Math.random() * 0.5).toFixed(2) + ')';
+        ctx.fillRect(Math.random() * W, 24 + Math.random() * 78, 1.4, 1.4);
+      }
+      vignette(ctx);
+    },
+
     void_sanctum(ctx) {
       sky(ctx, ['#060310', '#150a2c', '#241244']);
       stars(ctx, 40, 70, 'rgba(220,200,255,ALPHA)');

@@ -70,31 +70,32 @@
     p.skills = obj(p.skills);
     p.mastery = obj(p.mastery);
     p.taught = arr(p.taught);
-    /* Ultimates used to come free with a class. Old chronicles keep the art
-       they knew, but new ones must find their first ultimate in the world. */
-    if (p.ultimate === undefined) {
-      const legacy = p.class && ROL.ultimates
-        ? ROL.ultimates.list().find((u) => u.classId === p.class) : null;
-      if (legacy) {
-        p.ultimate = legacy.id;
-        if (!p.taught.includes(legacy.id)) p.taught.push(legacy.id);
-      } else {
-        p.ultimate = null;
-      }
-    }
-    if (p.ultimate && !p.taught.includes(p.ultimate)) p.ultimate = null;
+    /* Ultimates now belong to auras, so the old standalone unlock is retired.
+       Spell ranks are the new record of what a hero has learned. */
+    p.ultimate = null;
+    p.spells = obj(p.spells);
+    p.loadout = arr(p.loadout);
+    while (p.loadout.length < 4) p.loadout.push(null);
+    p.loadout = p.loadout.slice(0, 4);
     p.attrResets = Math.max(0, num(p.attrResets, 0));
     p.pos = obj(p.pos);
     if (typeof p.pos.x !== 'number') p.pos.x = ROL.world && ROL.world.playerStart ? ROL.world.playerStart.x : 400;
     if (typeof p.pos.y !== 'number') p.pos.y = ROL.world && ROL.world.playerStart ? ROL.world.playerStart.y : 400;
 
+    /* Older chronicles used five slots. Armor becomes the chest piece, a
+       cloak becomes an amulet and a trinket becomes a ring; the two new armor
+       slots and the aura slot start empty. */
     const eq = obj(p.equip);
+    const pick = (a, b) => (eq[a] === undefined ? (eq[b] === undefined ? null : eq[b]) : eq[a]);
     p.equip = {
-      weapon: eq.weapon === undefined ? null : eq.weapon,
-      armor: eq.armor === undefined ? null : eq.armor,
-      helmet: eq.helmet === undefined ? null : eq.helmet,
-      cloak: eq.cloak === undefined ? null : eq.cloak,
-      trinket: eq.trinket === undefined ? null : eq.trinket
+      weapon: pick('weapon'),
+      helmet: pick('helmet'),
+      chest: pick('chest', 'armor'),
+      gloves: pick('gloves'),
+      boots: pick('boots'),
+      ring: pick('ring', 'trinket'),
+      amulet: pick('amulet', 'cloak'),
+      aura: pick('aura')
     };
 
     const attr = obj(p.attr);
@@ -105,6 +106,16 @@
     up.weapon = Math.max(0, Math.round(num(up.weapon, 0)));
     up.armor = Math.max(0, Math.round(num(up.armor, 0)));
     p.upgrades = up;
+
+    /* Per-item forge ranks. Keys are item ids, or spell:<id> for a tempered
+       spell. Nothing here ever creates an item, so saves cannot duplicate. */
+    const forged = obj(p.forged);
+    const cleanForged = {};
+    Object.keys(forged).forEach((k) => {
+      const rank = Math.max(0, Math.min(5, Math.round(num(forged[k], 0))));
+      if (rank > 0) cleanForged[k] = rank;
+    });
+    p.forged = cleanForged;
 
     d.stash = arr(d.stash);
 
@@ -132,12 +143,16 @@
     s.deaths = Math.max(0, num(s.deaths, 0));
     s.playtime = Math.max(0, num(s.playtime, 0));
     d.stats = s;
+    /* Counters added with the chronicle expansion are filled with safe zeros;
+       a save written by an older build keeps every existing value. */
+    if (ROL.statbook) ROL.statbook.normalize(d);
 
     const set = obj(d.settings);
     if (set.lang !== 'en' && set.lang !== 'ru') set.lang = 'ru';
     set.lefty = bool(set.lefty);
     if (set.autoAim === undefined) set.autoAim = true;
     set.autoAim = set.autoAim !== false;
+    set.keybinds = obj(set.keybinds);
     d.settings = set;
 
     d.t = num(d.t, Date.now());

@@ -24,22 +24,14 @@
     ui.updateHUD();
   }
 
-  const CITY_STOCK = [
-    'potion_hp', 'potion_mp', 'elixir', 'traveler_coat', 'leather_vest', 'iron_longsword', 'wolf_fang',
-    'hunting_bow', 'ash_staff', 'twin_daggers',
-    'warden_plate', 'ember_mail', 'emberfang', 'void_aegis', 'voidreaver'
-  ];
+  /* Ilya trades in draughts only. Gear, codices and auras are found in the
+     wild or tempered at Dorn's forge; they are never sold for coin. */
+  const CITY_STOCK = ['potion_hp', 'potion_mp', 'elixir'];
 
   const render = {
     merchant(ui) {
       const st = ui.state();
-      const bosses = st.flags.bosses || {};
-      const stock = CITY_STOCK.filter((id) => {
-        if (id === 'warden_plate' || id === 'wardens_edge') return bosses.hollow_warden;
-        if (id === 'ember_mail' || id === 'emberfang') return bosses.emberlord;
-        if (id === 'void_aegis' || id === 'voidreaver') return bosses.void_sovereign;
-        return true;
-      });
+      const stock = CITY_STOCK;
       const rows = stock.map((id) => {
         const it = ROL.items.get(id);
         if (!it) return '';
@@ -58,14 +50,14 @@
         const value = Math.max(1, Math.floor(it.price / 2));
         return `<div class="shop-row">
           <span class="item-glyph ${ROL.items.rarityClass(slot.id)}">${ROL.items.svg(slot.id)}</span>
-          <div class="sinfo"><div class="sname ${ROL.items.rarityClass(slot.id)}">${it.name}${slot.q > 1 ? ` × ${slot.q}` : ''}</div><div class="sdesc">${it.kind === 'consumable' ? 'Draught' : 'Gear'}</div></div>
+          <div class="sinfo"><div class="sname ${ROL.items.rarityClass(slot.id)}">${it.name}${slot.q > 1 ? ` × ${slot.q}` : ''}</div><div class="sdesc">${it.kind === 'consumable' ? 'Draught' : it.kind === 'material' ? 'Material' : it.kind === 'skill' ? 'Codex' : it.kind === 'aura' ? 'Aura' : 'Gear'}</div></div>
           <div class="price"><span class="coin"></span>${nf(value)}</div>
           <button class="btn btn-sm btn-ghost" data-sell="${slot.id}">Sell</button>
         </div>`;
       }).join('') || '<p class="panel-sub">Nothing in your pack is worth coin to Ilya.</p>';
 
       return ui.head('Merchant of Elyria', 'Ilya Voss', goldLine(st)) +
-        `<p class="dialog-text" style="min-height:0;font-size:17px">Coin, herbs and honest steel. Ilya pays half the listed price for anything you no longer need.</p>
+        `<p class="dialog-text" style="min-height:0;font-size:17px">Draughts, bandages and a fair price for what you haul back. Ilya does not trade in steel or spells — those are earned on the road, or tempered at the forge.</p>
         <h3 class="panel-sub" style="margin-top:14px;color:#e3b667">Wares</h3>
         <div class="shop-list">${rows}</div>
         <h3 class="panel-sub" style="margin-top:18px;color:#e3b667">Sell from your pack</h3>
@@ -76,198 +68,135 @@
 
     blacksmith(ui) {
       const st = ui.state();
-      const up = st.player.upgrades || { weapon: 0, armor: 0 };
       const eq = st.player.equip || {};
-      const weapon = ROL.items.get(eq.weapon);
-      const armor = ROL.items.get(eq.armor);
-      const rows = [
-        { slot: 'weapon', label: 'Weapon', item: weapon, bonus: `+${((up.weapon || 0) * 3.2).toFixed(1)} attack` },
-        { slot: 'armor', label: 'Armor', item: armor, bonus: `+${((up.armor || 0) * 2.4).toFixed(1)} defence · +${(up.armor || 0) * 14} health` }
-      ].map((r) => {
-        const lvl = up[r.slot] || 0;
-        const maxed = lvl >= ROL.progress.UPGRADE_MAX;
-        const cost = ROL.progress.upgradeCost(st, r.slot);
-        const can = st.player.gold >= cost;
-        return `<div class="shop-row">
-          <span class="item-glyph">${r.item ? ROL.items.svg(r.item.id) : '?'}</span>
-          <div class="sinfo"><div class="sname">${r.item ? r.item.name : 'Nothing equipped'}</div>
-            <div class="sdesc">${r.label} · temper ${lvl} of ${ROL.progress.UPGRADE_MAX} · ${r.bonus}</div></div>
-          ${maxed ? '<span class="sold">Masterwork</span>'
-            : `<div class="price"><span class="coin"></span>${nf(cost)}</div>
-               <button class="btn btn-sm" data-act="upgrade-gear" data-slot="${r.slot}" ${r.item && can ? '' : 'disabled'}>Temper</button>`}
+      const forge = ROL.forge;
+      const ru = ROL.lang && ROL.lang.current === 'ru';
+
+      const icon = (id) => `<img class="item-pix" src="${ROL.appearance ? ROL.appearance.itemIcon(id) : ''}" alt="">`;
+      const matChip = (m) => {
+        const def = ROL.items.get(m.id);
+        const have = ROL.items.count(st.player.inv, m.id);
+        const name = def ? def.name : m.id;
+        return `<span class="forge-mat ${have >= m.qty ? '' : 'short'}" title="${name}" aria-label="${name}: ${have} of ${m.qty}">${icon(m.id)}<b>${have}/${m.qty}</b></span>`;
+      };
+      const bonusText = (kind, def, lvl) => {
+        if (!lvl) return 'untempered';
+        if (kind === 'weapon') return `+${forge.weaponBonus(def, lvl)} attack`;
+        if (kind === 'armor') return `+${forge.armorBonus(def, lvl)} defence`;
+        if (kind === 'aura') {
+          return ru
+            ? `ульта +${Math.round(6 * lvl)}% урона · −${Math.round(1.5 * lvl)}% перезарядки`
+            : `ultimate +${Math.round(6 * lvl)}% damage · −${Math.round(1.5 * lvl)}% cooldown`;
+        }
+        return ru
+          ? `+${Math.round(5 * lvl)}% урона · −${Math.round(2 * lvl)}% перезарядки`
+          : `+${Math.round(5 * lvl)}% damage · −${Math.round(2 * lvl)}% cooldown`;
+      };
+
+      const row = (kind, id, def, label) => {
+        if (!def) return '';
+        const lvl = forge.level(st, kind, id);
+        const c = forge.cost(st, kind, id);
+        const can = c && forge.missing(st, c).length === 0;
+        const right = !c
+          ? '<span class="sold">Masterwork</span>'
+          : `<div class="forge-cost"><span class="price"><span class="coin"></span>${nf(c.gold)}</span>
+               <span class="forge-mats">${c.mats.map(matChip).join('')}</span></div>
+             <button class="btn btn-sm" data-act="forge-item" data-kind="${kind}" data-id="${id}" ${can ? '' : 'disabled'}>Temper</button>`;
+        return `<div class="shop-row forge-row">
+          <span class="item-glyph ${ROL.items.rarityClass(id)}">${icon(id)}</span>
+          <div class="sinfo"><div class="sname ${ROL.items.rarityClass(id)}">${def.name}</div>
+            <div class="sdesc">${label} · temper ${lvl} of ${forge.MAX} · ${bonusText(kind, def, lvl)}</div></div>
+          ${right}
         </div>`;
-      }).join('');
+      };
+
+      /* Every found piece can be tempered, not just what is currently worn.
+         Equipped gear is listed first so the common case stays at the top. */
+      const gearRows = [];
+      const seen = {};
+      const addGear = (id) => {
+        if (!id || seen[id]) return;
+        seen[id] = true;
+        const def = ROL.items.get(id);
+        if (!def) return;
+        if (def.kind === 'weapon') gearRows.push(row('weapon', id, def, 'Weapon' + (eq.weapon === id ? ' · equipped' : '')));
+        else if (def.kind === 'aura') gearRows.push(row('aura', id, def, 'Aura' + (eq.aura === id ? ' · equipped' : '')));
+        else if (def.slot && def.slot !== 'weapon' && def.slot !== 'aura') {
+          gearRows.push(row('armor', id, def, ROL.items.slotLabel(def.slot) + (eq[def.slot] === id ? ' · equipped' : '')));
+        }
+      };
+      ['weapon', 'helmet', 'chest', 'gloves', 'boots', 'ring', 'amulet', 'aura'].forEach((slot) => addGear(eq[slot]));
+      st.player.inv.forEach((entry) => addGear(entry.id));
+
+      const learned = ROL.skills.list().filter((sp) => ROL.skills.isOwned(st, sp.id));
+      const skillRows = learned.map((sp) => row('skill', sp.id, sp, 'Spell · ' + sp.element));
 
       return ui.head('The Forge', 'Dorn Hammerfall', goldLine(st)) +
-        `<p class="dialog-text" style="min-height:0;font-size:17px">Tempering is not enchantment. It is patience, coal and a hammer that knows its work. Every rank holds.</p>
-        <div class="shop-list">${rows}</div>
+        `<p class="dialog-text" style="min-height:0;font-size:17px">Tempering is not enchantment. It is patience, coal and a hammer that knows its work. Bring me the piece and the makings, and the rank stays with that piece alone.</p>
+        <h3 class="panel-sub" style="margin-top:14px;color:#e3b667">Found equipment</h3>
+        <div class="shop-list forge-list">${gearRows.join('') || '<p class="empty-note">No gear in your pack. Bring Dorn a piece worth the coal.</p>'}</div>
+        <h3 class="panel-sub" style="margin-top:18px;color:#e3b667">Tempered spells</h3>
+        <div class="shop-list forge-list">${skillRows.join('') || '<p class="empty-note">Learn a spell from a codex before I can sharpen it.</p>'}</div>
         <div class="stat-row" style="margin-top:14px"><span>Current attack</span><b>${ROL.progress.stats(st).atk}</b></div>
         <div class="stat-row" style="margin-top:6px"><span>Current defence</span><b>${ROL.progress.stats(st).def}</b></div>
-        <div class="panel-foot"><span class="hint">Upgrades apply to whatever you have equipped, now and later.</span>
+        <div class="panel-foot"><span class="hint">Each rank belongs to the item you tempered. Rarity and name never change, and no second copy is made. The forge needs gold, rune shards and rarer materials from deeper dungeons.</span>
         <div class="panel-actions"><button class="btn btn-sm btn-ghost" data-close>Leave</button></div></div>`;
     },
 
     trainerSkills(ui) {
       const st = ui.state();
-      const view = ui.skillView === 'common' ? 'common' : 'trees';
-      const tabs = `<div class="skill-view-tabs">
-        <button class="skill-view-tab ${view === 'trees' ? 'is-on' : ''}" data-act="skill-view" data-view="trees">Skill trees</button>
-        <button class="skill-view-tab ${view === 'common' ? 'is-on' : ''}" data-act="skill-view" data-view="common">Common arts</button>
-      </div>`;
-      if (view === 'common') return this.trainerCommonArts(ui, st, tabs);
-
-      const treeId = ROL.skills.tree(ui.skillTree) ? ui.skillTree : 'warrior';
-      const tree = ROL.skills.tree(treeId) || ROL.skills.TREES[0];
-      const points = ROL.skills.skillPoints(st);
-      const spent = ROL.skills.skillSpent(st);
-      const knownTree = (st.player.taught || []).filter((id) => ROL.skills.node(id)).length;
-      const totalNodes = ROL.skills.TREES.reduce((sum, t) => sum + t.branches.reduce((n, b) => n + b.nodes.length, 0), 0);
-      const sp = (n) => (n === 1 ? '1 skill point' : n + ' skill points');
-
-      const treeTabs = ROL.skills.TREES.map((t) => {
-        const rootNode = ROL.skills.node(t.branches[0].nodes[0]);
-        const learned = t.branches.reduce((sum, b) => sum + b.nodes.filter((id) => ROL.skills.isUnlocked(st, id)).length, 0);
-        const nodes = t.branches.reduce((sum, b) => sum + b.nodes.length, 0);
-        return `<button class="tree-tab ${t.id === tree.id ? 'is-on' : ''}" data-act="skill-tree" data-tree="${t.id}">
-          <span class="tree-tab-icon"><svg viewBox="0 0 24 24">${rootNode ? rootNode.icon : ''}</svg></span>
-          <span><b>${t.name}</b><em>${learned} of ${nodes}</em></span>
-        </button>`;
-      }).join('');
-
-      const branches = tree.branches.map((branch) => {
-        const cards = branch.nodes.map((id) => {
-          const n = ROL.skills.node(id);
-          if (!n) return '';
-          const known = ROL.skills.isUnlocked(st, id);
-          const check = ROL.skills.canLearn(st, id);
-          const parent = n.parent ? ROL.skills.node(n.parent) : null;
-          const reqs = ROL.skills.requirements(st, id);
-          const reqChips = reqs.map((r) => {
-            const attr = ROL.attributes.get(r.key);
-            return `<span class="tree-req ${r.met ? 'met' : 'unmet'}">${attr ? attr.name : r.key} ${r.have}/${r.need}</span>`;
-          });
-          if (parent && !ROL.skills.isUnlocked(st, parent.id)) {
-            reqChips.unshift(`<span class="tree-req unmet">${parent.name} first</span>`);
-          }
-          let action = '';
-          if (known) {
-            action = '<span class="tree-learned">Learned</span>';
-            if (n.kind === 'active') {
-              const equipped = ROL.skills.normalizeLoadout(st).includes(n.id);
-              action = `<span class="tree-learned">${equipped ? 'Equipped' : 'Ready'}</span>`;
-            }
-          } else if (check.ok) {
-            action = `<button class="btn btn-sm" data-act="learn-tree" data-id="${n.id}">Learn · ${sp(n.cost)}</button>`;
-          } else {
-            const reason = check.reason === 'prereq' ? 'Learn the branch root first'
-              : check.reason === 'points' ? 'Not enough skill points'
-              : check.reason === 'attr' ? 'Requirements not met' : 'Unavailable';
-            action = `<button class="btn btn-sm" disabled>${reason}</button>`;
-          }
-          return `<article class="tree-node ${known ? 'is-known' : ''} ${check.ok ? 'is-ready' : ''} kind-${n.kind}">
-            <div class="tree-node-head">
-              <span class="tree-node-icon ${n.kind}"><svg viewBox="0 0 24 24">${n.icon}</svg></span>
-              <div class="tree-node-title"><b>${n.name}</b><em>${n.kind === 'active' ? `${n.mana} MP · ${n.cd}s` : 'Passive'}</em></div>
-              <span class="tree-node-cost">${sp(n.cost)}</span>
-            </div>
-            <p>${n.desc}</p>
-            <div class="tree-reqs">${reqChips.join('') || '<span class="tree-req met">No attribute requirement</span>'}</div>
-            <div class="tree-node-foot">${action}</div>
-          </article>`;
-        }).join('');
-        return `<section class="tree-branch">
-          <div class="tree-branch-head"><span>Branch</span><b>${branch.name}</b></div>
-          <div class="tree-branch-nodes">${cards}</div>
-        </section>`;
-      }).join('');
-
-      const slots = ROL.skills.normalizeLoadout(st);
-      const owned = ROL.skills.activeOwned(st);
-      const options = owned.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
-      const slotRows = slots.map((id, i) => {
-        const sel = owned.map((s) => `<option value="${s.id}" ${s.id === id ? 'selected' : ''}>${s.name}</option>`).join('');
+      const loadout = ROL.skills.normalizeLoadout(st);
+      const owned = ROL.skills.list().filter((sp) => ROL.skills.isOwned(st, sp.id));
+      const selects = loadout.map((id, i) => {
+        const opts = ['<option value="">— Empty —</option>'].concat(owned.map((sp) => {
+          const r = ROL.skills.rank(st, sp.id);
+          return `<option value="${sp.id}" ${id === sp.id ? 'selected' : ''}>${sp.name}${r ? ' · ' + ROL.skills.RANK_LABEL[r] : ''}</option>`;
+        })).join('');
         return `<label class="skill-slot-pick"><span class="slot-key">${i + 1}</span>
-          <select data-skill-slot="${i}" aria-label="Active slot ${i + 1}"><option value="">— Empty —</option>${sel || options}</select>
-        </label>`;
+          <select data-skill-slot="${i}" aria-label="Active slot ${i + 1}">${opts}</select></label>`;
       }).join('');
-      const ult = ROL.ultimates ? ROL.ultimates.equipped(st) : null;
-      const ultsOwned = ROL.ultimates ? ROL.ultimates.owned(st) : [];
-      const ultOptions = ultsOwned.map((u) => `<option value="${u.id}" ${ult && u.id === ult.id ? 'selected' : ''}>${u.name}</option>`).join('');
-      const ultCard = `<section class="ultimate-loadout">
-          <div class="ultimate-loadout-icon" style="--ult:#${ult ? (ult.color || 0xe3b667).toString(16).padStart(6, '0') : '5a5f6a'}"><svg viewBox="0 0 24 24">${ult ? ult.icon : '<path d="M12 3v18M5 8h14M7 21h10"/>'}</svg></div>
-          <div class="ultimate-loadout-copy"><span>Ultimate slot</span><h3>${ult ? ult.name : 'Nothing learned yet'}</h3><p>${ult ? ult.desc : 'Great enemies teach signature arts. Only one ultimate can ever be carried.'}</p></div>
-          <div class="ultimate-loadout-meta"><b>Q</b>
-            <select class="ult-select" data-ultimate-slot aria-label="Ultimate slot">
-              <option value="">— None —</option>${ultOptions}
-            </select>
-          </div>
-        </section>`;
 
-      const resetButton = spent > 0
-        ? `<button class="btn btn-sm btn-ghost" data-act="reset-skill-tree">Change learned arts · 150 gold</button>`
-        : '<span class="sold">No tree points spent</span>';
-      const resetPanel = ui.skillResetArmed ? `<div class="skill-reset-confirm">
-          <div><b>Refund every spent skill point?</b><p>This costs 150 gold. Tree arts and their mastery will be forgotten. Common arts remain.</p></div>
-          <div class="skill-reset-actions">
-            <button class="btn btn-sm btn-ghost" data-act="reset-skill-tree-cancel">Keep arts</button>
-            <button class="btn btn-sm" data-act="reset-skill-tree-confirm" ${st.player.gold >= 150 ? '' : 'disabled'}>Confirm change</button>
-          </div>
-        </div>` : '';
-
-      return ui.head('Hall of Arts', 'Veya Starweave', goldLine(st)) +
-        `<p class="dialog-text" style="min-height:0;font-size:16px">Every art is open. Four disciplines share one body, and no path is locked to you. Strong arts ask for attributes and skill points.</p>
-        ${tabs}
-        <div class="skill-points-banner">
-          <div><span>Level</span><b>${st.player.level}</b></div>
-          <div><span>Skill points</span><b>${points}</b></div>
-          <div><span>Spent</span><b>${spent}</b></div>
-          <div><span>Tree arts</span><b>${knownTree} of ${totalNodes}</b></div>
-        </div>
-        <div class="tree-tabs">${treeTabs}</div>
-        <div class="tree-grid">${branches}</div>
-        <section class="quick-loadout">
-          <div class="quick-loadout-head"><div><h3>Active slots</h3><p>Choose four learned arts for the 1–4 keys. Your ultimate answers Q.</p></div><span>${owned.length} arts known</span></div>
-          <div class="skill-slot-grid">${slotRows}</div>
-        </section>
-        ${ultCard}
-        ${resetPanel}
-        <div class="panel-foot"><span class="hint">Any art can share a build. A branch's strong art requires the root before it.</span>
-        <div class="panel-actions">${resetButton}<button class="btn btn-sm btn-ghost" data-close>Leave</button></div></div>`;
-    },
-
-    trainerCommonArts(ui, st, tabs) {
-      const rows = ROL.skills.commonList().map((s) => {
-        const known = ROL.skills.isUnlocked(st, s.id);
-        const taught = (st.player.taught || []).includes(s.id);
-        const rank = ROL.skills.mastery(st, s.id);
-        const learn = ROL.skills.learnCost(st, s.id);
-        const mCost = ROL.skills.masteryCost(st, s.id);
-        let right = '';
-        if (!known) {
-          right = `<div class="price"><span class="coin"></span>${nf(learn)}</div>
-            <button class="btn btn-sm" data-act="learn-skill" data-id="${s.id}" ${st.player.gold >= learn ? '' : 'disabled'}>Learn</button>`;
-        } else if (mCost == null) {
-          right = '<span class="sold">Mastered</span>';
-        } else {
-          right = `<div class="price"><span class="coin"></span>${nf(mCost)}</div>
-            <button class="btn btn-sm" data-act="mastery-skill" data-id="${s.id}" ${st.player.gold >= mCost ? '' : 'disabled'}>Rank ${rank} → ${rank + 1}</button>`;
-        }
+      const codices = st.player.inv.filter((entry) => {
+        const it = ROL.items.get(entry.id);
+        return it && it.kind === 'skill';
+      });
+      const codexRows = codices.map((entry) => {
+        const it = ROL.items.get(entry.id);
+        const sp = ROL.skills.get(it.spell);
+        if (!sp) return '';
+        const r = ROL.skills.rank(st, sp.id);
+        const max = r >= ROL.skills.MAX_RANK;
         return `<div class="shop-row">
-          <span class="item-glyph"><svg viewBox="0 0 24 24">${s.icon}</svg></span>
-          <div class="sinfo"><div class="sname">${s.name}${taught ? ' · taught' : ''}</div>
-            <div class="sdesc">${known ? `Mastery ${rank} of 5 · +${rank * 12}% power` : `Requires level ${s.level} · ${s.desc}`}</div></div>
-          ${right}
+          <span class="item-glyph ${ROL.items.rarityClass(it.id)}"><img class="item-pix" src="${ROL.appearance ? ROL.appearance.itemIcon(it.id) : ''}" alt=""></span>
+          <div class="sinfo"><div class="sname">${it.name}${entry.q > 1 ? ' ×' + entry.q : ''}</div>
+            <div class="sdesc">${sp.detail} ${r ? '· rank ' + ROL.skills.RANK_LABEL[r] : ''}</div></div>
+          <button class="btn btn-sm" data-act="study-codex" data-id="${it.id}" ${max ? 'disabled' : ''}>${max ? 'Mastered' : r ? 'Raise rank' : 'Learn'}</button>
         </div>`;
       }).join('');
+
+      const aura = ROL.auras ? ROL.auras.equipped(st) : null;
+      const auraColor = aura
+        ? (typeof aura.color === 'string' ? aura.color : '#e3b667') : '#5a5f6a';
+      const ultCard = `<section class="ultimate-loadout">
+          <div class="ultimate-loadout-icon" style="--ult:${auraColor}"><svg viewBox="0 0 24 24">${aura ? aura.icon : '<path d="M12 3v18M5 8h14M7 21h10"/>'}</svg></div>
+          <div class="ultimate-loadout-copy"><span>Ultimate slot</span><h3>${aura ? aura.ult.name : 'No aura equipped'}</h3><p>${aura ? aura.ult.desc : 'Equip an aura in your satchel to unlock its ultimate. Without an aura there is no ultimate.'}</p></div>
+          <div class="ultimate-loadout-meta"><b>Q</b><span class="sold">${aura ? aura.ult.mana + ' MP · ' + (ROL.forge ? ROL.forge.auraCd(st, aura.ult.auraId || aura.ult.id, aura.ult.cd) : aura.ult.cd) + 's' : 'Locked'}</span></div>
+        </section>`;
+
       return ui.head('Hall of Arts', 'Veya Starweave', goldLine(st)) +
-        `<p class="dialog-text" style="min-height:0;font-size:17px">These five arts belong to no single discipline. They may be bought early, mastered for greater power, and placed in any active slot.</p>
-        ${tabs}
-        <div class="shop-list">${rows}</div>
-        <div class="panel-foot"><span class="hint">Resetting common arts forgets their teaching and mastery, but never the levels you earned.</span>
-        <div class="panel-actions">
-          <button class="btn btn-sm btn-ghost" data-act="reset-skills">Reset common arts · 120</button>
-          <button class="btn btn-sm btn-ghost" data-close>Leave</button>
-        </div></div>`;
+        `<p class="dialog-text" style="min-height:0;font-size:16px">No paths, no classes. Every art in the world is a codex waiting to be found, and any four can ride your hand at once. Bring me duplicates and I will deepen what you already know.</p>
+        <section class="quick-loadout">
+          <div class="quick-loadout-head"><div><h3>Active slots</h3><p>Choose four learned spells for the 1–4 keys.</p></div><span>${owned.length} spells known</span></div>
+          <div class="skill-slot-grid">${selects}</div>
+        </section>
+        ${ultCard}
+        <div class="shop-section-head"><h3>Your codices</h3><span>Learn or raise a rank</span></div>
+        <div class="shop-list">${codexRows || '<p class="empty-note">No codices in your pack. They drop from enemies, and bosses guard the finest.</p>'}</div>
+        <div class="shop-section-head"><h3>Where codices come from</h3><span>Found, never sold</span></div>
+        <p class="empty-note">Veya keeps no stock for sale. Codices fall from enemies, elites and bosses; bring her what you find and she will teach or deepen it.</p>
+        <div class="panel-foot"><span class="hint">Spell power comes from your attributes and the spell's rank — never from weapon rarity.</span>
+        <div class="panel-actions"><button class="btn btn-sm btn-ghost" data-close>Leave</button></div></div>`;
     },
 
     trainerStats(ui) {
@@ -415,12 +344,12 @@
           </div>
         </article>`;
       }).join('');
-      return ui.head('The Gate', 'Dungeon Gate', 'Six thresholds, one choice') +
-        `<p class="dialog-text dg-intro" style="min-height:0">The gate remembers every place you have bled in. Six doors hang in its light — some open, some still waiting for a name. Nothing opens until you choose it, and nothing follows you in.</p>
+      const total = ROL.dungeons.list().length;
+      return ui.head('The Gate', 'Dungeon Gate', total + ' thresholds, one choice') +
+        `<p class="dialog-text dg-intro" style="min-height:0">The gate remembers every place you have bled in. ${total} doors hang in its light — some open, some still waiting for a name. Nothing opens until you choose it, and nothing follows you in.</p>
         <div class="dg-grid">${cards}</div>
-        <div class="panel-foot"><span class="hint">The wilds of Emberfall are still open to you.</span>
+        <div class="panel-foot"><span class="hint">Choose a threshold, or step back into Elyria.</span>
         <div class="panel-actions">
-          <button class="btn btn-sm btn-ghost" data-act="travel-world">Walk the wilds</button>
           <button class="btn btn-sm btn-ghost" data-close>Step back</button>
         </div></div>`;
     }
@@ -432,17 +361,36 @@
       if (npc && npc.action) ui.openPanel(npc.action);
     },
 
-    'upgrade-gear'(ui, data) {
+    'forge-item'(ui, data) {
       const st = ui.state();
-      const res = ROL.progress.upgradeGear(st, data.slot);
+      const kind = data.kind === 'skill' || data.kind === 'aura' ? data.kind : (data.kind === 'armor' ? 'armor' : 'weapon');
+      const def = kind === 'skill' ? ROL.skills.get(data.id) : ROL.items.get(data.id);
+      if (!def) return;
+      const res = ROL.forge.upgrade(st, kind, data.id);
       if (!res.ok) {
-        ui.toast(res.reason === 'gold' ? 'Not enough gold' : 'Already masterwork', 'bad', 'coin');
+        ui.toast(res.reason === 'max' ? 'Already masterwork' : 'Not enough gold or materials', 'bad', 'coin');
         return;
       }
       ROL.audio.sfx('pickup');
-      ui.toast('Tempered to rank ' + res.level, 'gold', 'sword');
+      ui.toast(def.name + ' tempered to rank ' + res.level, 'gold', 'sword');
       refreshScene(ui);
       ui.openPanel('blacksmith');
+    },
+
+    'study-codex'(ui, data) {
+      const st = ui.state();
+      const it = ROL.items.get(data.id);
+      if (!it || !it.spell) return;
+      if (!ROL.items.has(st.player.inv, it.id)) return;
+      const res = ROL.skills.learn(st, it.spell);
+      if (!res || !res.ok) { ui.toast('Cannot learn this codex', 'bad', 'lock'); return; }
+      ROL.items.remove(st.player.inv, it.id, 1);
+      ROL.save.write(st);
+      ROL.audio.sfx('skill');
+      ui.toast((res.fresh ? 'Learned ' : 'Rank ' + res.rank + ' — ') + res.spell.name, 'gold', 'spark');
+      refreshScene(ui);
+      if (ui.scene && ui.scene.player) ui.syncSkillbar(ui.scene.player, st);
+      ui.openPanel('trainerSkills');
     },
 
     'skill-view'(ui, data) {

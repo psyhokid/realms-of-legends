@@ -112,27 +112,51 @@
     <div class="cinematic hidden" id="cinematic"><p id="cinematic-text"></p></div>
     <div class="flash" id="flash" aria-hidden="true"></div>
   </main>
+
+  <div id="rotate-device" class="rotate-device hidden" role="dialog" aria-labelledby="rotate-title">
+    <div class="rotate-card">
+      <div class="rotate-phone" aria-hidden="true">
+        <span class="rotate-phone-screen"></span>
+        <span class="rotate-phone-rune">✦</span>
+      </div>
+      <p class="rotate-kicker">Wider realms await</p>
+      <h2 id="rotate-title">Turn your phone sideways</h2>
+      <p class="rotate-copy">The dungeons, corridors and skill bar are built for a landscape view. Rotate the phone, or let the game request it for you.</p>
+      <button class="btn btn-primary rotate-action" type="button" data-orientation-landscape>Open landscape</button>
+      <button class="btn btn-ghost rotate-dismiss" type="button" data-orientation-dismiss>Play in portrait</button>
+    </div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
 <script src="telegram.js"></script>
 <script src="save.js"></script>
+<script src="controls.js"></script>
 <script src="lang.js"></script>
+<script src="localization-ru.js"></script>
 <script src="audio.js"></script>
 <script src="inventory.js"></script>
 <script src="skills.js"></script>
+<script src="auras.js"></script>
 <script src="ultimates.js"></script>
+<script src="loot.js"></script>
+<script src="forge.js"></script>
+<script src="spellfx.js"></script>
 <script src="attributes.js"></script>
 <script src="progression.js"></script>
+<script src="statbook.js"></script>
 <script src="enemies.js"></script>
 <script src="bosses.js"></script>
 <script src="dungeons.js"></script>
 <script src="world.js"></script>
 <script src="pixelart.js"></script>
 <script src="textures.js"></script>
+<script src="gearart.js"></script>
 <script src="appearance.js"></script>
+<script src="charfx.js"></script>
 <script src="player.js"></script>
 <script src="ui.js"></script>
+<script src="orientation.js"></script>
 <script src="game.js"></script>
 <script src="previews.js"></script>
 <script src="lobby.js"></script>

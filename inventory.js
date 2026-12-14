@@ -19,6 +19,8 @@
     helm: '<path d="M5 12a7 7 0 0114 0v6l-3-1v3h-8v-3l-3 1z"/><path d="M9 12h6"/>',
     boot: '<path d="M7 3v10l-3 4v3h13v-3c0-2-1-3-3-4l-2-1V3z"/><path d="M7 12h3"/>',
     book: '<path d="M4 4h7a3 3 0 013 3v14a3 3 0 00-3-3H4z"/><path d="M20 4h-3a3 3 0 00-3 3v14a3 3 0 013-3h3z"/>',
+    gloves: '<path d="M7 21V9a2 2 0 014 0v4h1V5a2 2 0 014 0v8h1V7a2 2 0 014 0v9a5 5 0 01-5 5z"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/><path d="M9 14c-1.4-2.6 0-5 3-5"/>',
     scroll: '<path d="M6 4h11a2 2 0 010 4H8"/><path d="M6 4a2 2 0 000 4h2v12h10a2 2 0 000-4H8V4"/><path d="M10 11h6M10 14h4"/>',
     coin: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10h5M9.5 14h5"/>',
     crown: '<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/><path d="M5 19h14"/>',
@@ -28,6 +30,42 @@
     staff: '<path d="M7 21L16 5"/><circle cx="17.5" cy="3.5" r="2.5"/><path d="M9 17l3 2M11 13l3 2"/>',
     daggers: '<path d="M6 18L16 4l2 2L8 20z"/><path d="M6 4l10 14-2 2L4 6z"/><path d="M10 18l-2 2M14 6l2-2"/>'
   };
+
+
+  /* ---------------- rarity ---------------- */
+  const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+  const RARITY = {
+    common:    { key: 'common',    label: 'Common',    color: '#cfcabd', ink: '#b9b4a8', mult: 1.00, price: 1.0,  weight: 1000 },
+    uncommon:  { key: 'uncommon',  label: 'Uncommon',  color: '#8ec08a', ink: '#8ec08a', mult: 1.26, price: 1.55, weight: 380 },
+    rare:      { key: 'rare',      label: 'Rare',      color: '#7cb0ea', ink: '#7cb0ea', mult: 1.58, price: 2.5,  weight: 120 },
+    epic:      { key: 'epic',      label: 'Epic',      color: '#b48be0', ink: '#b48be0', mult: 1.98, price: 4.1,  weight: 34 },
+    legendary: { key: 'legendary', label: 'Legendary', color: '#e8b45a', ink: '#e8b45a', mult: 2.5,  price: 6.8,  weight: 7 },
+    mythic:    { key: 'mythic',    label: 'Mythic',    color: '#ff8a5c', ink: '#ff8a5c', mult: 3.15, price: 11,   weight: 1 }
+  };
+  function rarity(key) { return RARITY[key] || RARITY.common; }
+
+  const SLOTS = [
+    { key: 'weapon', label: 'Weapon',    category: 'weapons' },
+    { key: 'helmet', label: 'Helmet',    category: 'armor' },
+    { key: 'chest',  label: 'Chest',     category: 'armor' },
+    { key: 'gloves', label: 'Gloves',    category: 'armor' },
+    { key: 'boots',  label: 'Boots',     category: 'armor' },
+    { key: 'ring',   label: 'Ring',      category: 'armor' },
+    { key: 'amulet', label: 'Amulet',    category: 'armor' },
+    { key: 'aura',   label: 'Aura',      category: 'auras' }
+  ];
+  const SLOT_LABEL = {};
+  SLOTS.forEach((s) => { SLOT_LABEL[s.key] = s.label; });
+
+  const CATEGORIES = [
+    { key: 'all',      label: 'All' },
+    { key: 'weapons',  label: 'Weapons' },
+    { key: 'armor',    label: 'Armor' },
+    { key: 'skills',   label: 'Skills' },
+    { key: 'auras',    label: 'Auras' },
+    { key: 'materials',label: 'Materials' },
+    { key: 'potions',  label: 'Potions' }
+  ];
 
   const ICON_MAP = {
     rusty_blade: 'sword', iron_longsword: 'sword', wardens_edge: 'greatsword', emberfang: 'axe', voidreaver: 'greatsword',
@@ -49,7 +87,7 @@
       attrs: { str: 1 }
     },
     iron_longsword: {
-      id: 'iron_longsword', name: 'Iron Longsword', kind: 'weapon', slot: 'weapon', rarity: 'fine', price: 130,
+      id: 'iron_longsword', name: 'Iron Longsword', kind: 'weapon', slot: 'weapon', rarity: 'uncommon', price: 130,
       desc: 'Brann’s best work in years. Balanced, honest steel for an honest blade.',
       wclass: 'sword',
       stats: { atk: 8 },
@@ -70,59 +108,59 @@
       attrs: { str: 4, agi: 2, int: 2 }
     },
     voidreaver: {
-      id: 'voidreaver', name: 'Voidreaver', kind: 'weapon', slot: 'weapon', rarity: 'legend', price: 1400,
+      id: 'voidreaver', name: 'Voidreaver', kind: 'weapon', slot: 'weapon', rarity: 'legendary', price: 1400,
       desc: 'A sword made from the silence between stars. It cuts what should not be cuttable.',
       wclass: 'greatsword',
       stats: { atk: 32, crit: 0.1 },
       attrs: { str: 5, agi: 4, per: 4 }
     },
     hunting_bow: {
-      id: 'hunting_bow', name: 'Hunting Bow', kind: 'weapon', slot: 'weapon', rarity: 'fine', price: 125,
+      id: 'hunting_bow', name: 'Hunting Bow', kind: 'weapon', slot: 'weapon', rarity: 'uncommon', price: 125,
       desc: 'Ash and sinew, drawn a thousand times in the Whisperwood. It asks for patience, not strength.',
       wclass: 'bow',
       stats: { atk: 7, crit: 0.02 },
       attrs: { agi: 2, per: 1 }
     },
     ash_staff: {
-      id: 'ash_staff', name: 'Ashwood Staff', kind: 'weapon', slot: 'weapon', rarity: 'fine', price: 130,
+      id: 'ash_staff', name: 'Ashwood Staff', kind: 'weapon', slot: 'weapon', rarity: 'uncommon', price: 130,
       desc: 'A staff of grey ash with a rune burnt into the crown. The rune is still warm.',
       wclass: 'staff',
       stats: { atk: 6, mp: 14 },
       attrs: { int: 3, spi: 1 }
     },
     twin_daggers: {
-      id: 'twin_daggers', name: 'Twin Daggers', kind: 'weapon', slot: 'weapon', rarity: 'fine', price: 120,
+      id: 'twin_daggers', name: 'Twin Daggers', kind: 'weapon', slot: 'weapon', rarity: 'uncommon', price: 120,
       desc: 'A matched pair, short and wicked. Made for the space between two heartbeats.',
       wclass: 'daggers',
       stats: { atk: 6, crit: 0.05 },
       attrs: { agi: 2, per: 1 }
     },
     traveler_coat: {
-      id: 'traveler_coat', name: "Traveler's Coat", kind: 'armor', slot: 'armor', rarity: 'common', price: 25,
+      id: 'traveler_coat', name: "Traveler's Coat", kind: 'chest', slot: 'chest', rarity: 'common', price: 25,
       desc: 'Waxed canvas and a warm hood. It smells faintly of woodsmoke and rain.',
       stats: { def: 2, hp: 12 },
       attrs: { vit: 1 }
     },
     leather_vest: {
-      id: 'leather_vest', name: 'Studded Leather Vest', kind: 'armor', slot: 'armor', rarity: 'fine', price: 120,
+      id: 'leather_vest', name: 'Studded Leather Vest', kind: 'chest', slot: 'chest', rarity: 'uncommon', price: 120,
       desc: 'Boiled leather with iron studs. Lighter than plate, and far more forgiving.',
       stats: { def: 5, hp: 30 },
       attrs: { vit: 2, agi: 1 }
     },
     warden_plate: {
-      id: 'warden_plate', name: "Warden's Plate", kind: 'armor', slot: 'armor', rarity: 'rare', price: 360,
+      id: 'warden_plate', name: "Warden's Plate", kind: 'chest', slot: 'chest', rarity: 'rare', price: 360,
       desc: 'Barrow-iron, cold to the touch. The dead warden wore it for three hundred years.',
       stats: { def: 10, hp: 70 },
       attrs: { vit: 4, spi: 2 }
     },
     ember_mail: {
-      id: 'ember_mail', name: 'Ember Mail', kind: 'armor', slot: 'armor', rarity: 'epic', price: 780,
+      id: 'ember_mail', name: 'Ember Mail', kind: 'chest', slot: 'chest', rarity: 'epic', price: 780,
       desc: 'Links of blackened steel that glow like coals when struck. It does not rust.',
       stats: { def: 16, hp: 120 },
       attrs: { vit: 5, int: 2, spi: 2 }
     },
     void_aegis: {
-      id: 'void_aegis', name: 'Aegis of the Void', kind: 'armor', slot: 'armor', rarity: 'legend', price: 1500,
+      id: 'void_aegis', name: 'Aegis of the Void', kind: 'chest', slot: 'chest', rarity: 'legendary', price: 1500,
       desc: 'A mantle of night sky. Arrows seem to forget it is there.',
       stats: { def: 24, hp: 190 },
       attrs: { vit: 7, agi: 2, spi: 3 }
@@ -134,7 +172,7 @@
       attrs: { vit: 1 }
     },
     iron_helm: {
-      id: 'iron_helm', name: 'Iron Helm', kind: 'helmet', slot: 'helmet', rarity: 'fine', price: 150,
+      id: 'iron_helm', name: 'Iron Helm', kind: 'helmet', slot: 'helmet', rarity: 'uncommon', price: 150,
       desc: 'A plain soldier’s helm. Dented twice, and both times the head beneath it was grateful.',
       stats: { def: 3, hp: 16 },
       attrs: { vit: 1, str: 1 }
@@ -146,49 +184,49 @@
       attrs: { vit: 2, str: 1 }
     },
     void_crown: {
-      id: 'void_crown', name: 'Crown of the Silent Void', kind: 'helmet', slot: 'helmet', rarity: 'legend', price: 0,
+      id: 'void_crown', name: 'Crown of the Silent Void', kind: 'helmet', slot: 'helmet', rarity: 'legendary', price: 0,
       desc: 'A circlet of night that never touches the brow. Thoughts arrive quieter beneath it.',
       stats: { def: 7, hp: 34, crit: 0.03 },
       attrs: { int: 3, spi: 2 }
     },
     worn_cloak: {
-      id: 'worn_cloak', name: 'Worn Cloak', kind: 'cloak', slot: 'cloak', rarity: 'common', price: 35,
+      id: 'worn_cloak', name: 'Worn Cloak', kind: 'amulet', slot: 'amulet', rarity: 'common', price: 35,
       desc: 'Heavy wool, patched at the hem. It keeps the wind off, and that is enough.',
       stats: { def: 1, mp: 4 },
       attrs: { vit: 1 }
     },
     forest_cloak: {
-      id: 'forest_cloak', name: 'Whisperwood Cloak', kind: 'cloak', slot: 'cloak', rarity: 'fine', price: 140,
+      id: 'forest_cloak', name: 'Whisperwood Cloak', kind: 'amulet', slot: 'amulet', rarity: 'uncommon', price: 140,
       desc: 'Woven from moss-dyed wool. Hunters swear the trees lean in to listen when it is worn.',
       stats: { def: 2, hp: 12 },
       attrs: { agi: 1, per: 1 }
     },
     ember_cloak: {
-      id: 'ember_cloak', name: 'Cinder Cloak', kind: 'cloak', slot: 'cloak', rarity: 'rare', price: 360,
+      id: 'ember_cloak', name: 'Cinder Cloak', kind: 'amulet', slot: 'amulet', rarity: 'rare', price: 360,
       desc: 'Charred at the edges, warm to the touch. Ash never quite settles on it.',
       stats: { def: 4, hp: 22, mp: 8 },
       attrs: { vit: 2, int: 1 }
     },
     void_mantle: {
-      id: 'void_mantle', name: 'Mantle of the Void', kind: 'cloak', slot: 'cloak', rarity: 'legend', price: 0,
+      id: 'void_mantle', name: 'Mantle of the Void', kind: 'amulet', slot: 'amulet', rarity: 'legendary', price: 0,
       desc: 'It casts no shadow of its own. The fabric drinks the light and gives back a colder one.',
       stats: { def: 6, hp: 28, mp: 16 },
       attrs: { spi: 2, int: 2 }
     },
     wolf_fang: {
-      id: 'wolf_fang', name: 'Wolf-Fang Charm', kind: 'trinket', slot: 'trinket', rarity: 'fine', price: 95,
+      id: 'wolf_fang', name: 'Wolf-Fang Charm', kind: 'ring', slot: 'ring', rarity: 'uncommon', price: 95,
       desc: 'A gloom-wolf fang on a leather cord. The forest respects it, grudgingly.',
       stats: { atk: 4, crit: 0.02 },
       attrs: { agi: 1, per: 2 }
     },
     sigil_embers: {
-      id: 'sigil_embers', name: 'Sigil of Embers', kind: 'trinket', slot: 'trinket', rarity: 'rare', price: 0,
+      id: 'sigil_embers', name: 'Sigil of Embers', kind: 'ring', slot: 'ring', rarity: 'rare', price: 0,
       desc: 'The Emberlord’s heart, cooled into a sigil. It answers to no one now.',
       stats: { atk: 7, mp: 25, crit: 0.03 },
       attrs: { int: 2, per: 1, spi: 1 }
     },
     heart_void: {
-      id: 'heart_void', name: 'Heart of the Void', kind: 'trinket', slot: 'trinket', rarity: 'legend', price: 0,
+      id: 'heart_void', name: 'Heart of the Void', kind: 'ring', slot: 'ring', rarity: 'legendary', price: 0,
       desc: 'A single point of absolute dark. Looking at it too long makes your ears ring.',
       stats: { atk: 12, hp: 80, crit: 0.05 },
       attrs: { str: 2, int: 3, spi: 2 }
@@ -206,7 +244,7 @@
       desc: 'Bottled sunrise. Fully restores health and mana.', use: { hp: 1, mp: 1 }
     },
     rune_shard: {
-      id: 'rune_shard', name: 'Rune Shard', kind: 'material', rarity: 'fine', price: 18, stack: true,
+      id: 'rune_shard', name: 'Rune Shard', kind: 'material', rarity: 'uncommon', price: 18, stack: true,
       desc: 'A splinter of humming stone. Brann pays well for these.'
     },
     ash_relic: {
@@ -214,11 +252,11 @@
       desc: 'A blackened disc etched with a forgotten house sigil.'
     },
     forest_amber: {
-      id: 'forest_amber', name: 'Forest Amber', kind: 'material', rarity: 'fine', price: 26, stack: true,
+      id: 'forest_amber', name: 'Forest Amber', kind: 'material', rarity: 'uncommon', price: 26, stack: true,
       desc: "Tree sap that set around a moth's wing. The old wood remembers what it trapped."
     },
     grave_iron: {
-      id: 'grave_iron', name: 'Grave Iron', kind: 'material', rarity: 'fine', price: 34, stack: true,
+      id: 'grave_iron', name: 'Grave Iron', kind: 'material', rarity: 'uncommon', price: 34, stack: true,
       desc: 'Cold iron pried from a coffin hinge. It rings like a bell when struck.'
     },
     frost_crystal: {
@@ -239,6 +277,187 @@
     }
   };
 
+
+  /* ---------------- generated arsenal ----------------
+     Every piece below is built from a family, a tier and a rarity. Rarity is
+     the only multiplier on weapon damage and armour defence, so a legendary
+     blade hits harder while a spell's own numbers stay untouched. */
+  const RARITY_ADJ = { common: '', uncommon: 'Tempered', rare: 'Runed', epic: 'Dread', legendary: 'Ancient', mythic: 'Eternal' };
+  const TIER_MAT = ['Iron', 'Steel', 'Silvered', 'Obsidian', 'Starforged'];
+  const WEAPON_FAMILIES = [
+    { key: 'sword',      base: 'Arming Sword', wclass: 'sword',      atk: 1.00, crit: 0.012, attrs: { str: 1 }, theme: 'steel' },
+    { key: 'greatsword', base: 'Greatsword',  wclass: 'greatsword', atk: 1.22, crit: 0.015, attrs: { str: 1, vit: 1 }, theme: 'steel' },
+    { key: 'axe',        base: 'War Axe',     wclass: 'axe',        atk: 1.18, crit: 0.018, attrs: { str: 1 }, theme: 'steel' },
+    { key: 'daggers',    base: 'Twin Daggers',wclass: 'daggers',    atk: 0.72, crit: 0.045, attrs: { agi: 1, per: 1 }, theme: 'shadow' },
+    { key: 'bow',        base: 'Longbow',     wclass: 'bow',        atk: 0.86, crit: 0.032, attrs: { agi: 1, per: 1 }, theme: 'steel' },
+    { key: 'staff',      base: 'Runed Staff', wclass: 'staff',      atk: 0.80, crit: 0.008, attrs: { int: 2 }, theme: 'arcane' },
+    /* Named families below are visual variants: the weapon class still drives
+       the real attack animation, while the elemental identity drives its
+       metal, glow and particle signature. */
+    { key: 'ember_blade', base: 'Emberfang Arming Sword', wclass: 'sword', atk: 1.02, crit: 0.014, attrs: { str: 1 }, theme: 'ember' },
+    { key: 'rime_blade', base: 'Rimeglass Blade', wclass: 'sword', atk: 0.98, crit: 0.016, attrs: { str: 1, int: 1 }, theme: 'frost' },
+    { key: 'storm_edge', base: 'Stormedge', wclass: 'sword', atk: 1.04, crit: 0.018, attrs: { agi: 1 }, theme: 'storm' },
+    { key: 'runeblade', base: 'Runeblade', wclass: 'sword', atk: 1.00, crit: 0.012, attrs: { int: 2 }, theme: 'arcane' },
+    { key: 'dusk_daggers', base: 'Duskfang Daggers', wclass: 'daggers', atk: 0.76, crit: 0.052, attrs: { agi: 1, per: 1 }, theme: 'shadow' },
+    { key: 'dragon_greatsword', base: 'Drakefang Greatsword', wclass: 'greatsword', atk: 1.26, crit: 0.017, attrs: { str: 2 }, theme: 'dragon' },
+    { key: 'demon_axe', base: 'Hellcleaver', wclass: 'axe', atk: 1.24, crit: 0.02, attrs: { str: 2 }, theme: 'demon' },
+    { key: 'sovereign_axe', base: 'Sovereign War Axe', wclass: 'axe', atk: 1.28, crit: 0.022, attrs: { str: 2, vit: 1 }, theme: 'boss' },
+    { key: 'glacier_bow', base: 'Glacier Bow', wclass: 'bow', atk: 0.88, crit: 0.034, attrs: { agi: 1, per: 1 }, theme: 'frost' },
+    { key: 'void_bow', base: 'Voidstring Bow', wclass: 'bow', atk: 0.9, crit: 0.038, attrs: { agi: 2 }, theme: 'void' },
+    { key: 'sun_bow', base: 'Dawnstring Bow', wclass: 'bow', atk: 0.87, crit: 0.032, attrs: { agi: 1, per: 1 }, theme: 'light' },
+    { key: 'worldroot_staff', base: 'Worldroot Staff', wclass: 'staff', atk: 0.84, crit: 0.01, attrs: { int: 2, spi: 1 }, theme: 'ancient' },
+    { key: 'astral_staff', base: 'Astral Staff', wclass: 'staff', atk: 0.86, crit: 0.012, attrs: { int: 2, spi: 1 }, theme: 'celestial' },
+    { key: 'void_staff', base: 'Staff of Unmaking', wclass: 'staff', atk: 0.9, crit: 0.014, attrs: { int: 3 }, theme: 'void' },
+    { key: 'eternal_greatsword', base: 'Eclipse Greatblade', wclass: 'greatsword', atk: 1.32, crit: 0.024, attrs: { str: 2, vit: 1 }, theme: 'mythic' }
+  ];
+  const ARMOR_FAMILIES = {
+    chest:  [{ base: 'Cuirass', def: 1.00, hp: 1.00, attrs: { vit: 1 } }, { base: 'Hauberk', def: 1.18, hp: 1.18, attrs: { vit: 1, str: 1 } }],
+    helmet: [{ base: 'Helm', def: 0.62, hp: 0.55, attrs: { vit: 1 } }, { base: 'Cowl', def: 0.48, hp: 0.62, attrs: { int: 1 } }],
+    gloves: [{ base: 'Gauntlets', def: 0.46, hp: 0.38, attrs: { str: 1 } }, { base: 'Grips', def: 0.34, hp: 0.4, attrs: { agi: 1, per: 1 } }],
+    boots:  [{ base: 'Greaves', def: 0.5, hp: 0.42, attrs: { vit: 1 } }, { base: 'Treads', def: 0.36, hp: 0.36, attrs: { agi: 1 } }],
+    ring:   [{ base: 'Signet', def: 0.12, hp: 0.16, atk: 0.34, crit: 0.006, attrs: { per: 1 } }, { base: 'Band', def: 0.1, hp: 0.2, atk: 0.24, crit: 0.01, attrs: { agi: 1 } }],
+    amulet: [{ base: 'Amulet', def: 0.16, hp: 0.24, mp: 0.9, attrs: { spi: 1 } }, { base: 'Talisman', def: 0.14, hp: 0.2, mp: 1.3, attrs: { int: 1 } }]
+  };
+  /* Eleven complete armour sets. Every set has four distinct silhouettes and
+     its own palette/trim identity; the chest piece is not a recoloured copy of
+     the same cuirass. They are appended to the original families so old saved
+     item ids remain valid forever. */
+  const ARMOR_SETS = [
+    { key: 'knight', label: 'Knight', def: 1.10, hp: 1.04, attrs: { vit: 1, str: 1 },
+      names: { helmet: "Knight's Greathelm", chest: "Knight's Cuirass", gloves: "Knight's Gauntlets", boots: "Knight's Sabatons" } },
+    { key: 'dark', label: 'Duskbound', def: 0.94, hp: 1.00, attrs: { agi: 1, per: 1 },
+      names: { helmet: 'Duskbound Hood', chest: 'Duskbound Harness', gloves: 'Duskbound Claws', boots: 'Duskbound Treads' } },
+    { key: 'arcane', label: 'Arcanist', def: 0.84, hp: 0.94, attrs: { int: 2 },
+      names: { helmet: 'Arcanist Crown', chest: 'Arcanist Robe', gloves: 'Arcanist Handwraps', boots: 'Arcanist Steps' } },
+    { key: 'frost', label: 'Rimeguard', def: 1.03, hp: 1.01, attrs: { vit: 1, int: 1 },
+      names: { helmet: 'Rimeguard Helm', chest: 'Rimeguard Plate', gloves: 'Rimeguard Grips', boots: 'Rimeguard Boots' } },
+    { key: 'flame', label: 'Emberwrought', def: 1.01, hp: 1.05, attrs: { str: 1, vit: 1 },
+      names: { helmet: 'Emberwrought Helm', chest: 'Emberwrought Mail', gloves: 'Emberwrought Fists', boots: 'Emberwrought Greaves' } },
+    { key: 'storm', label: 'Stormcaller', def: 0.92, hp: 0.96, attrs: { agi: 1, int: 1 },
+      names: { helmet: 'Stormcaller Helm', chest: 'Stormcaller Cuirass', gloves: 'Stormcaller Grips', boots: 'Stormcaller Striders' } },
+    { key: 'ancient', label: 'Warden', def: 1.13, hp: 1.10, attrs: { vit: 2, spi: 1 },
+      names: { helmet: 'Warden Antlers', chest: 'Warden Barkplate', gloves: 'Warden Gauntlets', boots: 'Warden Roots' } },
+    { key: 'dragon', label: 'Drakebound', def: 1.16, hp: 1.12, attrs: { str: 1, vit: 1 },
+      names: { helmet: 'Drakebound Helm', chest: 'Drakebound Scale', gloves: 'Drakebound Talons', boots: 'Drakebound Claws' } },
+    { key: 'demon', label: 'Infernal', def: 1.05, hp: 1.08, attrs: { str: 2 },
+      names: { helmet: 'Infernal Horns', chest: 'Infernal Carapace', gloves: 'Infernal Grips', boots: 'Infernal Hooves' } },
+    { key: 'celestial', label: 'Astral', def: 0.96, hp: 1.02, attrs: { int: 1, spi: 2 },
+      names: { helmet: 'Astral Diadem', chest: 'Astral Aegis', gloves: 'Astral Handguards', boots: 'Astral Steps' } },
+    { key: 'mythic', label: 'Worldroot', def: 1.21, hp: 1.15, attrs: { vit: 2, str: 1, int: 1 },
+      names: { helmet: 'Worldroot Crown', chest: 'Worldroot Heartplate', gloves: 'Worldroot Claws', boots: 'Worldroot Walkers' } }
+  ];
+  const SET_SLOTS = ['helmet', 'chest', 'gloves', 'boots'];
+  ARMOR_SETS.forEach((set) => {
+    SET_SLOTS.forEach((slot) => {
+      ARMOR_FAMILIES[slot].push({
+        key: 'set_' + set.key + '_' + slot,
+        base: set.names[slot],
+        def: set.def, hp: set.hp, attrs: set.attrs,
+        theme: set.key, set: set.label
+      });
+    });
+  });
+
+  const SLOT_DESC = {
+    weapon: 'Balanced for the hand that carries it.',
+    chest: 'Layered plate and padding, built to outlast a bad day.',
+    helmet: 'A shell for the head and the thoughts inside it.',
+    gloves: 'Thin enough to feel a hilt, thick enough to keep the fingers.',
+    boots: 'Good ground is rare. These make the most of it.',
+    ring: 'A small circle with a long memory.',
+    amulet: 'Something old hangs here, warm against the chest.'
+  };
+  const RARITY_DESC = {
+    common: 'Plain work, honestly made.',
+    uncommon: 'A craftsman took his time with this one.',
+    rare: 'Runes move faintly under the surface.',
+    epic: 'It hums when danger is near.',
+    legendary: 'Songs argue about who first carried it.',
+    mythic: 'The metal remembers a world that has not happened yet.'
+  };
+
+  function attrBonus(fam, tier, rIdx) {
+    const out = {};
+    Object.keys(fam.attrs || {}).forEach((k) => {
+      out[k] = Math.max(1, Math.round(fam.attrs[k] + tier * 0.6 + rIdx * 0.8));
+    });
+    return out;
+  }
+
+  function makeGear(kind, slot, fam, fi, tier, rKey) {
+    const r = RARITY[rKey];
+    const rIdx = RARITY_ORDER.indexOf(rKey);
+    const t = tier + 1;
+    const stats = {};
+    if (kind === 'weapon') {
+      stats.atk = Math.round((4 + t * 5.2) * fam.atk * r.mult * 10) / 10;
+      stats.crit = Math.round(fam.crit * (1 + rIdx * 0.45) * 1000) / 1000;
+    } else {
+      stats.def = Math.round((1.6 + t * 3.1) * fam.def * r.mult * 10) / 10;
+      stats.hp = Math.round((8 + t * 13) * fam.hp * r.mult);
+      if (fam.mp) stats.mp = Math.round((3 + t * 5) * fam.mp * r.mult);
+      if (fam.atk) stats.atk = Math.round((2 + t * 2.4) * fam.atk * r.mult * 10) / 10;
+      if (fam.crit) stats.crit = Math.round(fam.crit * (1 + rIdx * 0.4) * 1000) / 1000;
+    }
+    const adj = RARITY_ADJ[rKey] ? RARITY_ADJ[rKey] + ' ' : '';
+    const name = adj + TIER_MAT[tier] + ' ' + fam.base;
+    const id = (kind === 'weapon' ? 'g_w_' : 'g_a_') + fam.key + '_' + fi + '_' + tier + '_' + rKey;
+    const price = Math.round((18 + t * 24) * r.price * (kind === 'weapon' ? 1.25 : 1));
+    return {
+      id, name, kind, slot, rarity: rKey, price, generated: true,
+      wclass: kind === 'weapon' ? fam.wclass : undefined,
+      theme: fam.theme || undefined,
+      set: fam.set || undefined,
+      tier,
+      stats, attrs: rIdx >= 2 ? attrBonus(fam, tier, rIdx) : {},
+      desc: SLOT_DESC[slot] + ' ' + RARITY_DESC[rKey]
+    };
+  }
+
+  let stamp = 0;
+  WEAPON_FAMILIES.forEach((fam) => {
+    for (let tier = 0; tier < 5; tier++) {
+      RARITY_ORDER.forEach((rk) => {
+        const def = makeGear('weapon', 'weapon', fam, 0, tier, rk);
+        ITEMS[def.id] = def;
+        stamp++;
+      });
+    }
+  });
+  Object.keys(ARMOR_FAMILIES).forEach((slot) => {
+    ARMOR_FAMILIES[slot].forEach((fam, fi) => {
+      for (let tier = 0; tier < 5; tier++) {
+        RARITY_ORDER.forEach((rk) => {
+          const def = makeGear(slot, slot, fam, fi, tier, rk);
+          ITEMS[def.id] = def;
+          stamp++;
+        });
+      }
+    });
+  });
+
+  function register(def) {
+    if (!def || !def.id) return null;
+    ITEMS[def.id] = def;
+    return def;
+  }
+
+  function kindOf(it) {
+    if (!it) return '';
+    if (it.kind) return it.kind;
+    return it.slot || '';
+  }
+
+  function categoryOf(it) {
+    const kind = kindOf(it);
+    if (kind === 'weapon') return 'weapons';
+    if (kind === 'skill') return 'skills';
+    if (kind === 'aura') return 'auras';
+    if (kind === 'consumable') return 'potions';
+    if (kind === 'material') return 'materials';
+    return 'armor';
+  }
+
   function icon(key, cls) {
     const body = ICONS[key] || ICONS.gem;
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" class="${cls || ''}">${body}</svg>`;
@@ -250,19 +469,81 @@
     axe: { look: 'warrior', label: 'Axe', ranged: false, cd: 0.5, mult: 1.3, scale: 'physical', dmgType: 'physical', arc: 56, reach: 36 },
     daggers: { look: 'assassin', label: 'Daggers', ranged: false, cd: 0.26, mult: 0.82, scale: 'physical', dmgType: 'physical', arc: 38, reach: 28 },
     bow: { look: 'ranger', label: 'Bow', ranged: true, cd: 0.44, mult: 0.72, scale: 'physical', dmgType: 'physical', range: 560, speed: 760, tint: 0xffe3ad },
-    staff: { look: 'mage', label: 'Staff', ranged: true, cd: 0.55, mult: 1, scale: 'magic', dmgType: 'arcane', range: 520, speed: 520, tint: 0xb28cf5 }
+    staff: { look: 'mage', label: 'Staff', ranged: true, cd: 0.55, mult: 1, scale: 'magic', dmgType: 'arcane', range: 520, speed: 610, tint: 0xb28cf5 }
   };
   const BARE_HANDS = { look: 'warrior', label: 'Bare hands', ranged: false, cd: 0.4, mult: 0.8, scale: 'physical', dmgType: 'physical', arc: 40, reach: 30 };
 
+  const CAP = 60;
+
+  function baseIconFor(it) {
+    if (!it) return 'gem';
+    if (it.kind === 'skill') return 'book';
+    if (it.kind === 'aura') return 'sun';
+    if (it.kind === 'weapon') {
+      const map = { sword: 'sword', greatsword: 'greatsword', axe: 'axe', bow: 'bow', staff: 'staff', daggers: 'daggers' };
+      return map[it.wclass] || 'sword';
+    }
+    if (it.kind === 'chest') return 'armor';
+    if (it.kind === 'helmet') return 'helm';
+    if (it.kind === 'boots') return 'boot';
+    if (it.kind === 'gloves') return 'gloves';
+    if (it.kind === 'ring') return 'ring';
+    if (it.kind === 'amulet') return 'amulet';
+    if (it.kind === 'consumable') return 'flask';
+    if (it.kind === 'material') return 'gem';
+    return 'gem';
+  }
+
+  function compare(state, id) {
+    const it = ITEMS[id];
+    if (!it || !it.slot) return [];
+    const eq = (state && state.player && state.player.equip) || {};
+    const cur = ITEMS[eq[it.slot]];
+    const keys = ['atk', 'def', 'hp', 'mp', 'crit'];
+    const labels = { atk: 'Attack', def: 'Defense', hp: 'Health', mp: 'Mana', crit: 'Crit' };
+    const out = [];
+    keys.forEach((k) => {
+      const a = (it.stats && it.stats[k]) || 0;
+      const b = (cur && cur.stats && cur.stats[k]) || 0;
+      if (!a && !b) return;
+      const diff = k === 'crit' ? Math.round((a - b) * 1000) / 10 : Math.round((a - b) * 10) / 10;
+      out.push({ key: k, label: labels[k], now: cur ? b : 0, next: a, diff, pct: k === 'crit' });
+    });
+    return out;
+  }
+
   const items = {
     DB: ITEMS,
+    CAP,
+    RARITY,
+    RARITY_ORDER,
+    SLOTS,
+    CATEGORIES,
+    rarity,
     get(id) { return ITEMS[id] || null; },
-    iconFor(id) { return ICON_MAP[id] || 'gem'; },
-    svg(id, cls) { return icon(ICON_MAP[id] || 'gem', cls); },
+    iconFor(id) { const it = ITEMS[id]; return ICON_MAP[id] || baseIconFor(it); },
+    svg(id, cls) { return icon(ICON_MAP[id] || baseIconFor(ITEMS[id]), cls); },
+    register,
+    kindOf,
+    categoryOf,
+    slotLabel(key) { return SLOT_LABEL[key] || key; },
+    rarityName(key) { return rarity(key).label; },
+    rarityColor(key) { return rarity(key).color; },
     rarityClass(id) {
       const it = ITEMS[id];
       return it ? 'r-' + it.rarity : 'r-common';
     },
+    catalog(filter) {
+      filter = filter || {};
+      return Object.keys(ITEMS).map((id) => ITEMS[id]).filter((it) => {
+        if (!it.generated) return false;
+        if (filter.kind && it.kind !== filter.kind) return false;
+        if (filter.slot && it.slot !== filter.slot) return false;
+        if (filter.rarity && it.rarity !== filter.rarity) return false;
+        return true;
+      });
+    },
+    compare,
     price(id) { const it = ITEMS[id]; return it ? it.price : 0; },
     /* What the equipped weapon does to your basic attack. A blade swings,
        a bow looses arrows, a staff throws arcane bolts, daggers strike fast
@@ -296,7 +577,7 @@
         const found = inv.find((s) => s.id === id);
         if (found) { found.q += qty; return true; }
       }
-      if (inv.length >= 40) return false;
+      if (inv.length >= CAP) return false;
       inv.push({ id, q: qty });
       return true;
     },

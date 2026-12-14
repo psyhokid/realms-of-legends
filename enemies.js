@@ -101,6 +101,8 @@
       this.hpBarAlpha = 0;
       this.lastX = x;
       this.facing = 1;
+      this.slowUntil = 0;
+      this.slowFactor = 1;
 
       if (opts && opts.elite) {
         this.maxHp = Math.round(this.maxHp * 1.6);
@@ -167,11 +169,13 @@
 
       // chase
       this.setDepth(this.y);
+      const slowed = this.slowUntil && this.scene.time.now < this.slowUntil;
+      const slowMul = slowed ? this.slowFactor : 1;
       if (this.def.ranged) {
         const d = this.def;
         let vx = 0, vy = 0;
-        if (dist > d.keepFar) { vx = (dx / dist) * d.speed; vy = (dy / dist) * d.speed; }
-        else if (dist < d.keepNear) { vx = -(dx / dist) * d.speed; vy = -(dy / dist) * d.speed; }
+        if (dist > d.keepFar) { vx = (dx / dist) * d.speed * slowMul; vy = (dy / dist) * d.speed * slowMul; }
+        else if (dist < d.keepNear) { vx = -(dx / dist) * d.speed * slowMul; vy = -(dy / dist) * d.speed * slowMul; }
         this.setVelocity(vx, vy);
         if (dist < d.range && time > this.nextShot) {
           this.nextShot = time + d.shootCd * 1000;
@@ -180,7 +184,7 @@
       } else {
         const d = this.def;
         if (dist > d.range * 0.92) {
-          const sp = d.speed;
+          const sp = d.speed * slowMul;
           this.setVelocity((dx / dist) * sp, (dy / dist) * sp);
         } else {
           this.setVelocity(0, 0);
@@ -235,6 +239,19 @@
       this.scene.spawnEnemyProjectile(this.x, this.y - 4, a, this.atk, this, { type: this.def.dmgType || 'physical' });
     }
 
+    applySlow(factor, ms) {
+      if (this.dead || this.isBoss && this.def.slowImmune) return;
+      const f = Phaser.Math.Clamp(factor || 0.5, 0.15, 1);
+      if (f < (this.slowUntil && this.scene.time.now < this.slowUntil ? this.slowFactor : 1)) {
+        this.slowFactor = f;
+        this.slowUntil = this.scene.time.now + (ms || 1500);
+        if (this.setTint) {
+          this.setTint(0x9fe3ff);
+          this.scene.time.delayedCall(160, () => { if (this.active && !this.dead) this.clearTint(); });
+        }
+      }
+    }
+
     takeDamage(amount, opts) {
       if (this.dead) return 0;
       opts = opts || {};
@@ -247,6 +264,7 @@
       this.lastHitType = type;
       this.lastHitResist = resist || 0;
       this.hp -= dmg;
+      if (ROL.statbook) ROL.statbook.dealt(this.scene, dmg, opts);
       this.hpBarAlpha = 1;
       this.setTintFill(0xffffff);
       this.scene.time.delayedCall(70, () => { if (this.active) this.clearTint(); });

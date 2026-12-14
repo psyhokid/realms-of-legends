@@ -1,446 +1,503 @@
-/* Active arts, four class skill trees and the four-slot active loadout. */
+/* Spellcraft — loot-driven abilities, five ranks each, four active slots.
+   Nothing here is tied to a class. A spell is found as a codex, learned once,
+   then improved by finding the same codex again. Its damage comes from the
+   spell and the caster's own attributes, never from weapon rarity. */
 (function () {
   const ROL = (window.ROL = window.ROL || {});
 
-  const SKILLS = {
-    /* ---------------- common arts ---------------- */
-    cleave: {
-      id: 'cleave', name: 'Cleave', level: 1, mana: 8, cd: 4.0,
-      desc: 'A wide sweeping cut that strikes every foe around you.',
-      detail: 'Deals 150% physical attack damage in a full circle.',
-      dmg: 1.5, radius: 98, dmgType: 'physical',
-      icon: '<path d="M4 18C8 8 14 5 21 4c-1 7-4 12-13 14"/><path d="M4 20l4-4"/>'
+  const MAX_RANK = 5;
+  const RANK_LABEL = ['', 'I', 'II', 'III', 'IV', 'V'];
+
+  /* shape tells the effect engine how the spell behaves and looks; sprite
+     picks the pixel art used in flight and in the interface. */
+  const SPELLS = {
+    /* ------------------------------- fire ------------------------------- */
+    fireball: {
+      name: 'Fireball', element: 'fire', dmgType: 'fire', tier: 1, rarity: 'common',
+      mana: 10, cd: 2.6, dmg: 1.7, shape: 'bolt', sprite: 'flame', color: '#ff8a3c',
+      speed: 620, aoe: 48, desc: 'A rolling sphere of flame that bursts on impact.',
+      detail: 'Hurls a fireball that explodes for 170% spell power in a small area.'
     },
-    emberbolt: {
-      id: 'emberbolt', name: 'Emberbolt', level: 2, mana: 12, cd: 3.2,
-      desc: 'Hurl a shard of living flame at a distant enemy.',
-      detail: 'Deals 200% fire attack damage on impact and burns nearby foes.',
-      dmg: 2.0, speed: 660, dmgType: 'fire',
-      icon: '<path d="M13 2c2 4 6 5 6 10a6 6 0 01-12 0c0-3 2-4 2-7 2 1 3 2 4 4 1-3 0-5 0-7z"/><path d="M12 14a2 2 0 104 0"/>'
+    fire_rain: {
+      name: 'Fire Rain', element: 'fire', dmgType: 'fire', tier: 2, rarity: 'rare',
+      mana: 28, cd: 9, dmg: 0.85, shape: 'rain', sprite: 'ember', color: '#ff6a2a',
+      radius: 145, count: 6, delay: 620, desc: 'The sky opens and burning stones fall.',
+      detail: 'Six burning stones fall over the target area, each dealing 85% spell power.'
     },
-    mend: {
-      id: 'mend', name: 'Mending Light', level: 4, mana: 26, cd: 16,
-      desc: 'Draw warm light into your wounds and close them.',
-      detail: 'Restores 35% of maximum health.',
-      heal: 0.35,
-      icon: '<path d="M12 21s-7-4.6-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.4-7 10-7 10z"/><path d="M12 9v6M9 12h6"/>'
+    fire_wave: {
+      name: 'Fire Wave', element: 'fire', dmgType: 'fire', tier: 2, rarity: 'uncommon',
+      mana: 22, cd: 7, dmg: 1.35, shape: 'wave', sprite: 'flame', color: '#ff7a30',
+      range: 340, width: 96, speed: 520, desc: 'A waist-high wall of flame rolls forward.',
+      detail: 'Sends a wave of fire forward, burning everything in its path for 135% spell power.'
     },
-    whirlwind: {
-      id: 'whirlwind', name: 'Whirlwind', level: 6, mana: 20, cd: 9,
-      desc: 'Become a storm of steel, cutting everything nearby twice.',
-      detail: 'Two hits of 90% physical attack damage in a wide ring.',
-      dmg: 0.9, radius: 112, dmgType: 'physical',
-      icon: '<path d="M4 12a8 8 0 018-8c3 0 5 2 5 4s-2 4-4 4-3-1-3-2.5"/><path d="M20 12a8 8 0 01-8 8c-3 0-5-2-5-4s2-4 4-4 3 1 3 2.5"/>'
+    flame_burst: {
+      name: 'Flame Burst', element: 'fire', dmgType: 'fire', tier: 1, rarity: 'uncommon',
+      mana: 20, cd: 6, dmg: 1.6, shape: 'nova', sprite: 'ember', color: '#ff9a45',
+      radius: 125, desc: 'Fire erupts from the ground around you.',
+      detail: 'Deals 160% spell power to everything within 125 distance.'
     },
-    starfall: {
-      id: 'starfall', name: 'Starfall', level: 8, mana: 34, cd: 14,
-      desc: 'Call a shard of the night sky down upon your enemies.',
-      detail: 'Deals 320% arcane attack damage in a large area at your aim.',
-      dmg: 3.2, radius: 150, dmgType: 'arcane',
-      icon: '<path d="M12 2l2.2 6.4L21 10l-5.4 4 1.7 7-5.3-3.6L6.7 21l1.7-7L3 10l6.8-1.6z"/>'
+    fire_lance: {
+      name: 'Fire Lance', element: 'fire', dmgType: 'fire', tier: 2, rarity: 'rare',
+      mana: 20, cd: 6.5, dmg: 2.2, shape: 'lance', sprite: 'flame', color: '#ffb45e',
+      range: 560, speed: 900, pierce: true, desc: 'A spear of compressed flame that punches through ranks.',
+      detail: 'Pierces every enemy in a line for 220% spell power.'
+    },
+    meteor: {
+      name: 'Meteor', element: 'fire', dmgType: 'fire', tier: 4, rarity: 'epic',
+      mana: 40, cd: 14, dmg: 3.4, shape: 'meteor', sprite: 'ember', color: '#ff5a24',
+      radius: 135, delay: 760, desc: 'Call down a burning stone from the upper dark.',
+      detail: 'After a short fall, deals 340% spell power in a wide crater.'
+    },
+    cinder_halo: {
+      name: 'Cinder Halo', element: 'fire', dmgType: 'fire', tier: 3, rarity: 'rare',
+      mana: 26, cd: 12, dmg: 0.55, shape: 'orbit', sprite: 'spark', color: '#ffab4f',
+      radius: 105, duration: 4.2, desc: 'Coals circle you, searing anything that comes close.',
+      detail: 'Burning coals orbit you for 4 seconds, striking nearby foes for 55% spell power each pass.'
+    },
+    dragon_breath: {
+      name: 'Dragon Breath', element: 'fire', dmgType: 'fire', tier: 4, rarity: 'epic',
+      mana: 34, cd: 12, dmg: 0.95, shape: 'cone', sprite: 'flame', color: '#ff7f35',
+      range: 240, angle: 0.75, ticks: 3, desc: 'A long cone of fire pours from your hands.',
+      detail: 'Three scorching breaths, each dealing 95% spell power in a wide cone.'
     },
 
-    /* ---------------- warrior tree ---------------- */
-    iron_bulwark: {
-      id: 'iron_bulwark', name: 'Iron Bulwark', level: 1, mana: 24, cd: 18,
-      desc: 'Wrap yourself in unyielding steel, closing wounds and turning aside blows.',
-      detail: 'Restores 22% health and grants 2.4 seconds of invulnerability.',
-      shape: 'guard', heal: 0.22, invuln: 2.4,
-      icon: '<path d="M12 2l8 3v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5z"/><path d="M8 12l3 3 5-6"/>'
+    /* ------------------------------- frost ------------------------------ */
+    ice_shards: {
+      name: 'Ice Shards', element: 'frost', dmgType: 'frost', tier: 1, rarity: 'common',
+      mana: 16, cd: 5, dmg: 0.62, shape: 'multi', sprite: 'shard', color: '#9fe3ff',
+      count: 5, spread: 0.2, speed: 720, slow: 0.25, slowMs: 1500,
+      desc: 'Five splinters of ice fly in a fan.',
+      detail: 'Each shard deals 62% spell power and slows the target.'
     },
-    rending_arc: {
-      id: 'rending_arc', name: 'Rending Arc', level: 1, mana: 18, cd: 7,
-      desc: 'A brutal crescent of steel that tears through everything close.',
-      detail: 'Deals 240% physical attack damage in a wide ring.',
-      dmg: 2.4, radius: 112, dmgType: 'physical', shape: 'melee',
-      icon: '<path d="M3 18C7 7 14 4 22 3c-1 8-5 14-16 15"/><path d="M3 21l5-5M9 4l3 3M5 9l3 3"/>'
+    ice_spike: {
+      name: 'Ice Spike', element: 'frost', dmgType: 'frost', tier: 1, rarity: 'uncommon',
+      mana: 18, cd: 5.5, dmg: 1.75, shape: 'spikes', sprite: 'shard', color: '#b6ecff',
+      range: 320, count: 5, desc: 'Spikes of ice erupt from the ground in a line.',
+      detail: 'Five ice spikes burst upward toward the target, each dealing 175% spell power.'
     },
-    battle_roar: {
-      id: 'battle_roar', name: 'Battle Roar', level: 1, mana: 22, cd: 12,
-      desc: 'A command that shakes the field, breaking nearby foes and steadying you.',
-      detail: 'Deals 130% physical attack damage around you and restores 10% health.',
-      dmg: 1.3, radius: 140, dmgType: 'physical', shape: 'nova', heal: 0.1,
-      icon: '<path d="M4 9c4-3 12-3 16 0M4 15c4 3 12 3 16 0"/><path d="M12 3v18"/><path d="M8 6l4 3 4-3M8 18l4-3 4 3"/>'
+    ice_storm: {
+      name: 'Ice Storm', element: 'frost', dmgType: 'frost', tier: 3, rarity: 'rare',
+      mana: 32, cd: 13, dmg: 0.5, shape: 'orbit', sprite: 'shard', color: '#c8f2ff',
+      radius: 115, duration: 4.6, slow: 0.3, slowMs: 1200,
+      desc: 'Shards of ice circle you in a biting ring.',
+      detail: 'Frozen shards orbit for 4.6 seconds, dealing 50% spell power and slowing on contact.'
     },
-
-    /* ---------------- mage tree ---------------- */
-    firestorm: {
-      id: 'firestorm', name: 'Firestorm', level: 1, mana: 36, cd: 13,
-      desc: 'Break the sky open and pour living flame onto a chosen place.',
-      detail: 'Deals 300% fire attack damage in a large area after a short delay.',
-      dmg: 3.0, radius: 150, dmgType: 'fire', shape: 'ground', delay: 450,
-      icon: '<path d="M12 2c2 4 5 5 5 9a5 5 0 01-10 0c0-2 1-3 2-4 1 2 2 2 3 3 1-2 0-5 0-8z"/><path d="M4 17h16M6 21h12"/>'
+    freezing_wave: {
+      name: 'Freezing Wave', element: 'frost', dmgType: 'frost', tier: 2, rarity: 'uncommon',
+      mana: 24, cd: 8, dmg: 1.1, shape: 'wave', sprite: 'shard', color: '#a9e6ff',
+      range: 320, width: 100, speed: 480, slow: 0.45, slowMs: 2000,
+      desc: 'A tide of cold rushes forward, freezing the ground it crosses.',
+      detail: 'Deals 110% spell power in a path and heavily slows everything caught.'
+    },
+    ice_barrier: {
+      name: 'Ice Barrier', element: 'frost', dmgType: 'frost', tier: 2, rarity: 'rare',
+      mana: 30, cd: 18, dmg: 0, shape: 'barrier', sprite: 'shard', color: '#bdefff',
+      radius: 74, duration: 6, shield: 0.32, desc: 'A dome of packed ice closes around you.',
+      detail: 'Absorbs damage equal to 32% of your maximum health for 6 seconds.'
+    },
+    glacial_lance: {
+      name: 'Glacial Lance', element: 'frost', dmgType: 'frost', tier: 3, rarity: 'rare',
+      mana: 26, cd: 8, dmg: 2.6, shape: 'lance', sprite: 'shard', color: '#d6f6ff',
+      range: 600, speed: 860, pierce: true, slow: 0.35, slowMs: 1800,
+      desc: 'A single spear of ancient ice, long as a lance.',
+      detail: 'Pierces a line for 260% spell power and chills every target hit.'
     },
     frost_nova: {
-      id: 'frost_nova', name: 'Frost Nova', level: 1, mana: 28, cd: 11,
-      desc: 'Release a ring of killing cold from your feet.',
-      detail: 'Deals 180% frost attack damage around you.',
-      dmg: 1.8, radius: 145, dmgType: 'frost', shape: 'nova',
-      icon: '<path d="M12 2v20M3 7l18 10M21 7L3 17"/><path d="M9 4l3 2 3-2M9 20l3-2 3 2"/>'
+      name: 'Frost Nova', element: 'frost', dmgType: 'frost', tier: 2, rarity: 'rare',
+      mana: 26, cd: 9, dmg: 1.7, shape: 'nova', sprite: 'shard', color: '#b9eaff',
+      radius: 155, slow: 0.4, slowMs: 1800, desc: 'A ring of killing cold bursts from your feet.',
+      detail: 'Deals 170% spell power around you and slows all survivors.'
     },
-    storm_chain: {
-      id: 'storm_chain', name: 'Storm Chain', level: 1, mana: 30, cd: 9,
-      desc: 'Loose three forks of storm light that hunt across the field.',
-      detail: 'Three projectiles, each dealing 145% arcane attack damage.',
-      dmg: 1.45, dmgType: 'arcane', shape: 'volley', count: 3, spread: 0.17, speed: 700,
-      icon: '<path d="M13 2L5 13h6l-1 9 9-12h-6z"/>'
+    blizzard: {
+      name: 'Blizzard', element: 'frost', dmgType: 'frost', tier: 5, rarity: 'legendary',
+      mana: 44, cd: 16, dmg: 0.6, shape: 'rain', sprite: 'shard', color: '#dcf8ff',
+      radius: 190, count: 8, delay: 700, slow: 0.5, slowMs: 1600,
+      desc: 'Winter answers. The air itself turns to knives.',
+      detail: 'Eight waves of ice fall across a wide area, each dealing 60% spell power and slowing.'
     },
 
-    /* ---------------- assassin tree ---------------- */
-    shadowstep: {
-      id: 'shadowstep', name: 'Shadowstep', level: 1, mana: 16, cd: 8,
-      desc: 'Vanish through the space between heartbeats and strike from behind.',
-      detail: 'Blinks up to 200 distance and deals 200% physical attack damage nearby.',
-      dmg: 2.0, radius: 90, range: 200, dmgType: 'physical', shape: 'blink',
-      icon: '<path d="M4 20L19 5"/><path d="M12 4h8v8"/><path d="M6 12l6 6"/>'
+    /* ----------------------------- lightning ---------------------------- */
+    chain_lightning: {
+      name: 'Chain Lightning', element: 'storm', dmgType: 'arcane', tier: 2, rarity: 'rare',
+      mana: 24, cd: 7, dmg: 1.5, shape: 'chain', sprite: 'bolt', color: '#ffe680',
+      range: 430, jumps: 4, falloff: 0.82, desc: 'A bolt that leaps from foe to foe.',
+      detail: 'Strikes up to four enemies in a chain for 150% spell power, weakening with each jump.'
+    },
+    thunderfall: {
+      name: 'Thunderfall', element: 'storm', dmgType: 'arcane', tier: 2, rarity: 'uncommon',
+      mana: 24, cd: 8, dmg: 2.8, shape: 'execute', sprite: 'bolt', color: '#fff0a8',
+      radius: 65, range: 480, delay: 280, desc: 'A single bolt falls exactly where you point.',
+      detail: 'After a heartbeat, lightning strikes the marked spot for 280% spell power.'
+    },
+    electric_discharge: {
+      name: 'Electric Discharge', element: 'storm', dmgType: 'arcane', tier: 2, rarity: 'uncommon',
+      mana: 26, cd: 10, dmg: 0.9, shape: 'field', sprite: 'spark', color: '#ffe06a',
+      radius: 125, duration: 3, interval: 0.5, desc: 'Your body crackles, discharging into everything near.',
+      detail: 'For 3 seconds, arcs shock nearby foes for 90% spell power every half second.'
+    },
+    thunderstorm: {
+      name: 'Thunderstorm', element: 'storm', dmgType: 'arcane', tier: 4, rarity: 'epic',
+      mana: 42, cd: 15, dmg: 0.8, shape: 'rain', sprite: 'bolt', color: '#ffe98a',
+      radius: 175, count: 8, delay: 660, desc: 'A storm front gathers and begins to strike.',
+      detail: 'Eight bolts hammer a wide area, each dealing 80% spell power.'
+    },
+    storm_bolt: {
+      name: 'Storm Bolt', element: 'storm', dmgType: 'arcane', tier: 1, rarity: 'uncommon',
+      mana: 14, cd: 4, dmg: 2.1, shape: 'bolt', sprite: 'bolt', color: '#ffe066',
+      speed: 880, aoe: 40, desc: 'A fast, hard crack of lightning.',
+      detail: 'Deals 210% spell power on impact with a small shock burst.'
+    },
+    thunder_step: {
+      name: 'Thunder Step', element: 'storm', dmgType: 'arcane', tier: 3, rarity: 'rare',
+      mana: 20, cd: 9, dmg: 1.9, shape: 'dash', sprite: 'bolt', color: '#fff2b0',
+      range: 280, radius: 105, desc: 'Become a streak of sky-fire and reappear striking.',
+      detail: 'Blinks up to 280 distance, dealing 190% spell power where you land.'
+    },
+    static_snare: {
+      name: 'Static Snare', element: 'storm', dmgType: 'arcane', tier: 2, rarity: 'rare',
+      mana: 24, cd: 12, dmg: 0.5, shape: 'cloud', sprite: 'spark', color: '#ffe37a',
+      radius: 140, duration: 3.5, interval: 0.7, slow: 0.55, slowMs: 900,
+      desc: 'A field of clinging charge locks the ground down.',
+      detail: 'A charged field deals 50% spell power per pulse and slows everything inside.'
+    },
+
+    /* ------------------------------ shadow ------------------------------ */
+    shadow_bolt: {
+      name: 'Shadow Bolt', element: 'shadow', dmgType: 'shadow', tier: 1, rarity: 'common',
+      mana: 12, cd: 3, dmg: 1.8, shape: 'bolt', sprite: 'skull', color: '#a98bff',
+      speed: 640, aoe: 38, desc: 'A knot of cold dark, thrown like a stone.',
+      detail: 'Deals 180% spell power to the target and a little around it.'
+    },
+    shadow_burst: {
+      name: 'Shadow Burst', element: 'shadow', dmgType: 'shadow', tier: 2, rarity: 'rare',
+      mana: 26, cd: 8, dmg: 2.0, shape: 'nova', sprite: 'skull', color: '#9d7bf0',
+      radius: 135, desc: 'Darkness detonates outward from you.',
+      detail: 'Deals 200% spell power in a ring and leaves a pool of clinging shade.'
+    },
+    curse: {
+      name: 'Curse', element: 'shadow', dmgType: 'shadow', tier: 2, rarity: 'rare',
+      mana: 24, cd: 10, dmg: 0.7, shape: 'cloud', sprite: 'eye', color: '#b08cff',
+      radius: 130, duration: 3, interval: 0.6, slow: 0.25, slowMs: 800,
+      desc: 'A sigil of bad intent is written on the ground.',
+      detail: 'Hexes an area for 3 seconds, dealing 70% spell power per pulse and slowing.'
+    },
+    dark_spikes: {
+      name: 'Dark Spikes', element: 'shadow', dmgType: 'shadow', tier: 2, rarity: 'uncommon',
+      mana: 24, cd: 7, dmg: 2.0, shape: 'spikes', sprite: 'spike', color: '#9b7be8',
+      range: 330, count: 6, desc: 'Black thorns tear up through the floor.',
+      detail: 'Six shadow spikes erupt toward the target, each dealing 200% spell power.'
+    },
+    shadow_dash: {
+      name: 'Shadow Dash', element: 'shadow', dmgType: 'shadow', tier: 3, rarity: 'rare',
+      mana: 22, cd: 8, dmg: 2.4, shape: 'dash', sprite: 'skull', color: '#8b6ae0',
+      range: 300, radius: 110, desc: 'Slip through the dark and strike from behind it.',
+      detail: 'Blinks up to 300 distance, leaving a shadow trail and dealing 240% spell power on arrival.'
+    },
+    void_rift: {
+      name: 'Void Rift', element: 'shadow', dmgType: 'shadow', tier: 4, rarity: 'epic',
+      mana: 38, cd: 14, dmg: 0.8, shape: 'vortex', sprite: 'void', color: '#8f6cff',
+      radius: 155, duration: 2.6, interval: 0.4, pull: 110,
+      desc: 'A hole opens and politely asks everything to fall in.',
+      detail: 'A rift pulls enemies inward for 2.6 seconds, dealing 80% spell power per pulse.'
+    },
+    life_drain: {
+      name: 'Life Drain', element: 'shadow', dmgType: 'shadow', tier: 3, rarity: 'rare',
+      mana: 26, cd: 9, dmg: 2.2, shape: 'beam', sprite: 'eye', color: '#b26ae6',
+      range: 480, healRatio: 0.45, desc: 'A thread of stolen life runs back to your hand.',
+      detail: 'Deals 220% spell power in a beam and heals you for 45% of the damage.'
+    },
+    night_terror: {
+      name: 'Night Terror', element: 'shadow', dmgType: 'shadow', tier: 4, rarity: 'epic',
+      mana: 38, cd: 14, dmg: 2.8, shape: 'nova', sprite: 'skull', color: '#7d5ce0',
+      radius: 165, desc: 'Every fear you have ever had, given a voice.',
+      detail: 'Deals 280% spell power around you and leaves enemies shaken and slowed.'
+    },
+
+    /* ----------------------------- physical ----------------------------- */
+    power_strike: {
+      name: 'Power Strike', element: 'physical', dmgType: 'physical', tier: 1, rarity: 'common',
+      mana: 8, cd: 4, dmg: 2.2, shape: 'cone', sprite: 'blade', color: '#ffe3ad',
+      range: 120, angle: 1.1, desc: 'One heavy blow, all of your weight behind it.',
+      detail: 'Deals 220% spell power in a short arc in front of you.'
+    },
+    blade_whirl: {
+      name: 'Blade Whirl', element: 'physical', dmgType: 'physical', tier: 1, rarity: 'uncommon',
+      mana: 18, cd: 8, dmg: 1.35, shape: 'nova', sprite: 'blade', color: '#d8e6ff',
+      radius: 125, ticks: 2, desc: 'Two full turns, steel out.',
+      detail: 'Two sweeping hits of 135% spell power around you.'
+    },
+    charge: {
+      name: 'Charge', element: 'physical', dmgType: 'physical', tier: 2, rarity: 'uncommon',
+      mana: 16, cd: 8, dmg: 1.7, shape: 'dash', sprite: 'fist', color: '#ffcf8a',
+      range: 280, radius: 95, desc: 'Close the distance with your shoulder first.',
+      detail: 'Rushes up to 280 distance and deals 170% spell power on impact.'
+    },
+    earthquake: {
+      name: 'Earthquake', element: 'physical', dmgType: 'physical', tier: 3, rarity: 'rare',
+      mana: 30, cd: 13, dmg: 2.4, shape: 'quake', sprite: 'stone', color: '#d8b184',
+      radius: 185, delay: 420, slow: 0.35, slowMs: 1500,
+      desc: 'You drive your weapon down and the ground answers.',
+      detail: 'After a heartbeat, the ground breaks for 240% spell power and slows everything.'
+    },
+    circular_slash: {
+      name: 'Circular Slash', element: 'physical', dmgType: 'physical', tier: 2, rarity: 'common',
+      mana: 16, cd: 6, dmg: 1.9, shape: 'nova', sprite: 'blade', color: '#f2f6ff',
+      radius: 135, desc: 'A clean circle cut at waist height.',
+      detail: 'Deals 190% spell power to everything around you.'
+    },
+    rend: {
+      name: 'Rend', element: 'physical', dmgType: 'physical', tier: 2, rarity: 'uncommon',
+      mana: 14, cd: 5, dmg: 2.1, shape: 'cone', sprite: 'blade', color: '#ffb099',
+      range: 140, angle: 0.9, bleed: true, desc: 'A tearing cut that keeps on hurting.',
+      detail: 'Deals 210% spell power in an arc and leaves a bleeding wound.'
+    },
+    spear_thrust: {
+      name: 'Spear Thrust', element: 'physical', dmgType: 'physical', tier: 3, rarity: 'rare',
+      mana: 16, cd: 6, dmg: 2.6, shape: 'lance', sprite: 'blade', color: '#ffe6b8',
+      range: 320, speed: 800, pierce: true, desc: 'A straight, unforgiving line of violence.',
+      detail: 'Pierces everything in a line for 260% spell power.'
+    },
+    execute: {
+      name: 'Execute', element: 'physical', dmgType: 'physical', tier: 4, rarity: 'epic',
+      mana: 28, cd: 12, dmg: 3.2, shape: 'execute', sprite: 'blade', color: '#ff9a7a',
+      range: 220, radius: 55, delay: 240, execute: true,
+      desc: 'A finishing cut for a foe already losing.',
+      detail: 'Deals 320% spell power, doubled against enemies below 30% health.'
+    },
+    shockwave: {
+      name: 'Shockwave', element: 'physical', dmgType: 'physical', tier: 3, rarity: 'rare',
+      mana: 24, cd: 9, dmg: 1.8, shape: 'wave', sprite: 'stone', color: '#e8c79a',
+      range: 310, width: 120, speed: 560, slow: 0.3, slowMs: 900,
+      desc: 'You hit the ground and the ground hits back.',
+      detail: 'A shockwave travels forward for 180% spell power and staggers the hit.'
+    },
+
+    /* ------------------------------- light ------------------------------ */
+    holy_lance: {
+      name: 'Holy Lance', element: 'light', dmgType: 'light', tier: 3, rarity: 'rare',
+      mana: 24, cd: 7, dmg: 2.4, shape: 'lance', sprite: 'sun', color: '#fff1b8',
+      range: 540, speed: 900, pierce: true, desc: 'A spear of clean white light.',
+      detail: 'Pierces a line for 240% spell power.'
+    },
+    radiant_burst: {
+      name: 'Radiant Burst', element: 'light', dmgType: 'light', tier: 2, rarity: 'rare',
+      mana: 26, cd: 9, dmg: 1.9, shape: 'nova', sprite: 'sun', color: '#ffe6a0',
+      radius: 155, desc: 'Light breaks outward in every direction.',
+      detail: 'Deals 190% spell power around you in a burst of dawn.'
+    },
+    healing_light: {
+      name: 'Healing Light', element: 'light', dmgType: 'light', tier: 1, rarity: 'uncommon',
+      mana: 30, cd: 16, dmg: 0, shape: 'heal', sprite: 'sun', color: '#b9f0c8',
+      heal: 0.3, desc: 'Warm light knits what is torn.',
+      detail: 'Restores 30% of your maximum health.'
+    },
+    sanctuary: {
+      name: 'Sanctuary', element: 'light', dmgType: 'light', tier: 4, rarity: 'epic',
+      mana: 40, cd: 22, dmg: 0, shape: 'barrier', sprite: 'sun', color: '#fff4c4',
+      radius: 82, duration: 8, shield: 0.42, heal: 0.15,
+      desc: 'A circle of consecrated ground, and you inside it.',
+      detail: 'Shields you for 42% of maximum health for 8 seconds and heals 15% at once.'
+    },
+
+    /* ------------------------------ arcane ------------------------------ */
+    arcane_beam: {
+      name: 'Arcane Beam', element: 'arcane', dmgType: 'arcane', tier: 4, rarity: 'epic',
+      mana: 30, cd: 10, dmg: 3.0, shape: 'beam', sprite: 'rune', color: '#c9a6ff',
+      range: 560, desc: 'A sustained ray of pure, humming geometry.',
+      detail: 'Deals 300% spell power along a beam.'
+    },
+    arcane_orb: {
+      name: 'Arcane Orb', element: 'arcane', dmgType: 'arcane', tier: 3, rarity: 'rare',
+      mana: 24, cd: 7, dmg: 2.3, shape: 'bolt', sprite: 'rune', color: '#d3b3ff',
+      speed: 380, aoe: 95, desc: 'A slow sphere that detonates with a sound like a struck bell.',
+      detail: 'Travels slowly and bursts for 230% spell power in a wide area.'
+    },
+    rune_mine: {
+      name: 'Rune Mine', element: 'arcane', dmgType: 'arcane', tier: 3, rarity: 'rare',
+      mana: 26, cd: 11, dmg: 3.0, shape: 'ground', sprite: 'rune', color: '#b895ff',
+      radius: 115, delay: 900, desc: 'A trap written in the air, waiting to be stepped through.',
+      detail: 'After a pause, the rune detonates for 300% spell power in its area.'
+    },
+    time_freeze: {
+      name: 'Time Freeze', element: 'arcane', dmgType: 'arcane', tier: 5, rarity: 'legendary',
+      mana: 40, cd: 18, dmg: 1.2, shape: 'nova', sprite: 'rune', color: '#bcd8ff',
+      radius: 205, slow: 0.7, slowMs: 3200, desc: 'For a breath, the world forgets to move.',
+      detail: 'Deals 120% spell power in a wide ring and slows everything almost to a stop.'
+    },
+
+    /* ------------------------------ nature ------------------------------ */
+    poison_cloud: {
+      name: 'Poison Cloud', element: 'poison', dmgType: 'poison', tier: 2, rarity: 'uncommon',
+      mana: 24, cd: 10, dmg: 0.55, shape: 'cloud', sprite: 'leaf', color: '#a8d86a',
+      radius: 135, duration: 3.2, interval: 0.55, desc: 'A green fog that gets into everything.',
+      detail: 'A cloud deals 55% spell power per pulse for 3 seconds.'
+    },
+    thorn_vines: {
+      name: 'Thorn Vines', element: 'poison', dmgType: 'poison', tier: 2, rarity: 'common',
+      mana: 20, cd: 7, dmg: 1.6, shape: 'spikes', sprite: 'leaf', color: '#8fc060',
+      range: 300, count: 5, slow: 0.3, slowMs: 1200,
+      desc: 'Barbed vines whip up from the soil and hold fast.',
+      detail: 'Vines erupt toward the target, each dealing 160% spell power and slowing.'
+    },
+    swarm: {
+      name: 'Swarm', element: 'poison', dmgType: 'poison', tier: 3, rarity: 'rare',
+      mana: 26, cd: 9, dmg: 0.45, shape: 'multi', sprite: 'leaf', color: '#b6e26a',
+      count: 9, spread: 0.45, speed: 600, desc: 'A cloud of biting insects, hungry and personal.',
+      detail: 'Nine stinging motes fly out, each dealing 45% spell power.'
     },
     venom_burst: {
-      id: 'venom_burst', name: 'Venom Burst', level: 1, mana: 24, cd: 10,
-      desc: 'Shatter a flask of black venom beneath your enemies.',
-      detail: 'Deals 190% physical attack damage as poison in a small area.',
-      dmg: 1.9, radius: 105, dmgType: 'poison', scale: 'physical', shape: 'ground', delay: 500,
-      icon: '<path d="M9 3h6M10 3v5l-4 8a4 4 0 003.6 5h4.8A4 4 0 0018 16l-4-8V3"/><path d="M8 15c2-1 4 1 8 0"/>'
-    },
-    death_mark: {
-      id: 'death_mark', name: 'Death Mark', level: 1, mana: 26, cd: 12,
-      desc: 'Mark a soul for the final cut. Distance offers no mercy.',
-      detail: 'A shadow projectile dealing 310% physical attack damage on impact.',
-      dmg: 3.1, dmgType: 'shadow', scale: 'physical', shape: 'projectile', speed: 820,
-      icon: '<circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><path d="M9 9l6 6M15 9l-6 6"/>'
-    },
-
-    /* ---------------- ranger tree ---------------- */
-    piercing_shot: {
-      id: 'piercing_shot', name: 'Piercing Shot', level: 1, mana: 20, cd: 7,
-      desc: 'A full-draw arrow meant to find the seam in any armour.',
-      detail: 'Deals 260% physical attack damage with a fast, heavy arrow.',
-      dmg: 2.6, dmgType: 'physical', shape: 'projectile', speed: 980,
-      icon: '<path d="M3 20L20 4M13 4h7v7"/><path d="M5 14l5 5"/>'
-    },
-    snare_trap: {
-      id: 'snare_trap', name: 'Snare Trap', level: 1, mana: 22, cd: 12,
-      desc: 'Set a hidden ring of teeth and cord where the enemy will step.',
-      detail: 'After a pause, deals 170% physical attack damage in the marked area.',
-      dmg: 1.7, radius: 115, dmgType: 'physical', shape: 'ground', delay: 750,
-      icon: '<circle cx="12" cy="12" r="8"/><path d="M12 4v16M4 12h16M6.3 6.3l11.4 11.4M17.7 6.3L6.3 17.7"/>'
-    },
-    hawk_volley: {
-      id: 'hawk_volley', name: 'Hawk Volley', level: 1, mana: 32, cd: 14,
-      desc: 'Five arrows leave the string as one, sweeping a wide arc.',
-      detail: 'Fires five arrows, each dealing 120% physical attack damage.',
-      dmg: 1.2, dmgType: 'physical', shape: 'volley', count: 5, spread: 0.14, speed: 850,
-      icon: '<path d="M3 20C6 10 13 4 21 3c-1 8-5 15-15 17"/><path d="M5 18l4-4M11 4l3 3M4 11l3 3"/>'
+      name: 'Venom Burst', element: 'poison', dmgType: 'poison', tier: 3, rarity: 'rare',
+      mana: 24, cd: 8, dmg: 2.2, shape: 'ground', sprite: 'leaf', color: '#9ed45c',
+      radius: 125, delay: 450, desc: 'A flask of black venom shatters underfoot.',
+      detail: 'After a short delay, deals 220% spell power in a toxic splash.'
     }
   };
 
-  const NODES = {
-    iron_hide: {
-      id: 'iron_hide', kind: 'passive', cost: 1, name: 'Iron Hide',
-      desc: 'Scarred skin and stubborn bone. Maximum health rises by 8%.',
-      icon: '<path d="M12 2l8 3v6c0 5-3.4 9.2-8 11-4.6-1.8-8-6-8-11V5z"/><path d="M8 12h8M12 8v8"/>',
-      passive: { hpPct: 0.08 }
-    },
-    iron_bulwark: { id: 'iron_bulwark', kind: 'active', cost: 2, parent: 'iron_hide', req: { vit: 12 } },
-    keen_edge: {
-      id: 'keen_edge', kind: 'passive', cost: 1, name: 'Keen Edge',
-      desc: 'Every blow finds a weaker line. Physical power rises by 6%.',
-      icon: '<path d="M14.5 3.5L20 9l-8.5 8.5-2-2L18 7"/><path d="M9.5 15.5L4 21"/>',
-      passive: { physicalPct: 0.06 }
-    },
-    rending_arc: { id: 'rending_arc', kind: 'active', cost: 2, parent: 'keen_edge', req: { str: 14 } },
-    unyielding: {
-      id: 'unyielding', kind: 'passive', cost: 1, name: 'Unyielding',
-      desc: 'You bend, but do not break. Defence rises by 10%.',
-      icon: '<path d="M12 21s-7-4.6-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.4-7 10-7 10z"/><path d="M9 12l2 2 4-5"/>',
-      passive: { defPct: 0.1 }
-    },
-    battle_roar: { id: 'battle_roar', kind: 'active', cost: 2, parent: 'unyielding', req: { str: 8, vit: 10 } },
-
-    inner_flame: {
-      id: 'inner_flame', kind: 'passive', cost: 1, name: 'Inner Flame',
-      desc: 'The fire answers sooner. Magic power rises by 6%.',
-      icon: '<path d="M13 2c2 4 6 5 6 10a6 6 0 01-12 0c0-3 2-4 2-7 2 1 3 2 4 4 1-3 0-5 0-7z"/>',
-      passive: { magicPct: 0.06 }
-    },
-    firestorm: { id: 'firestorm', kind: 'active', cost: 2, parent: 'inner_flame', req: { int: 14 } },
-    deep_well: {
-      id: 'deep_well', kind: 'passive', cost: 1, name: 'Deep Well',
-      desc: 'A deeper reserve behind every spell. Maximum mana rises by 12%.',
-      icon: '<path d="M12 3c4 5 6 7 6 10a6 6 0 01-12 0c0-3 2-5 6-10z"/><path d="M9 13h6"/>',
-      passive: { mpPct: 0.12 }
-    },
-    frost_nova: { id: 'frost_nova', kind: 'active', cost: 2, parent: 'deep_well', req: { int: 10, spi: 8 } },
-    storm_focus: {
-      id: 'storm_focus', kind: 'passive', cost: 1, name: 'Storm Focus',
-      desc: 'Stillness before the strike. Critical chance rises by 4%.',
-      icon: '<path d="M13 2L5 13h6l-1 9 9-12h-6z"/><circle cx="19" cy="5" r="2"/>',
-      passive: { crit: 0.04 }
-    },
-    storm_chain: { id: 'storm_chain', kind: 'active', cost: 2, parent: 'storm_focus', req: { int: 12, per: 8 } },
-
-    night_veil: {
-      id: 'night_veil', kind: 'passive', cost: 1, name: 'Night Veil',
-      desc: 'The dark closes around you. Dodge chance rises by 4%.',
-      icon: '<path d="M19 15A8 8 0 019 5a8 8 0 1010 10z"/><path d="M17 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/>',
-      passive: { dodge: 0.04 }
-    },
-    shadowstep: { id: 'shadowstep', kind: 'active', cost: 2, parent: 'night_veil', req: { agi: 14 } },
-    cruel_eye: {
-      id: 'cruel_eye', kind: 'passive', cost: 1, name: 'Cruel Eye',
-      desc: 'You see where the wound will open. Critical chance rises by 5%.',
-      icon: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-      passive: { crit: 0.05 }
-    },
-    venom_burst: { id: 'venom_burst', kind: 'active', cost: 2, parent: 'cruel_eye', req: { per: 10, agi: 10 } },
-    swift_death: {
-      id: 'swift_death', kind: 'passive', cost: 1, name: 'Swift Death',
-      desc: 'Finish it before it answers. Physical power rises by 8%.',
-      icon: '<path d="M4 20L19 5"/><path d="M14 4h6v6"/><path d="M9 7l8 8"/>',
-      passive: { physicalPct: 0.08 }
-    },
-    death_mark: { id: 'death_mark', kind: 'active', cost: 2, parent: 'swift_death', req: { per: 14 } },
-
-    steady_aim: {
-      id: 'steady_aim', kind: 'passive', cost: 1, name: 'Steady Aim',
-      desc: 'Breath, string and target become one. Critical chance rises by 4%.',
-      icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
-      passive: { crit: 0.04 }
-    },
-    piercing_shot: { id: 'piercing_shot', kind: 'active', cost: 2, parent: 'steady_aim', req: { per: 14 } },
-    pathfinder: {
-      id: 'pathfinder', kind: 'passive', cost: 1, name: 'Pathfinder',
-      desc: 'No ground is too rough. Movement speed rises by 6%.',
-      icon: '<path d="M4 20C7 14 6 9 10 5c3-3 7-2 9 0"/><path d="M4 20l5-1M10 5l2 5"/>',
-      passive: { speedPct: 0.06 }
-    },
-    snare_trap: { id: 'snare_trap', kind: 'active', cost: 2, parent: 'pathfinder', req: { agi: 10, per: 8 } },
-    wild_heart: {
-      id: 'wild_heart', kind: 'passive', cost: 1, name: 'Wild Heart',
-      desc: 'The old wilds lend their endurance. Maximum health rises by 10%.',
-      icon: '<path d="M12 21s-7-4.6-7-10a4 4 0 017-2.6A4 4 0 0119 11c0 5.4-7 10-7 10z"/><path d="M12 9c2-2 4-1 5 1-2 0-3 1-5 3-2-2-3-3-5-3 1-2 3-3 5-1z"/>',
-      passive: { hpPct: 0.1 }
-    },
-    hawk_volley: { id: 'hawk_volley', kind: 'active', cost: 2, parent: 'wild_heart', req: { agi: 12, per: 12 } }
-  };
-
-  const TREES = [
-    {
-      id: 'warrior', name: 'Discipline of Iron', branches: [
-        { id: 'bulwark', name: 'Bulwark', nodes: ['iron_hide', 'iron_bulwark'] },
-        { id: 'blade', name: 'Bladecraft', nodes: ['keen_edge', 'rending_arc'] },
-        { id: 'command', name: 'Command', nodes: ['unyielding', 'battle_roar'] }
-      ]
-    },
-    {
-      id: 'mage', name: 'Discipline of Flame', branches: [
-        { id: 'flame', name: 'Flame', nodes: ['inner_flame', 'firestorm'] },
-        { id: 'frost', name: 'Frost', nodes: ['deep_well', 'frost_nova'] },
-        { id: 'storm', name: 'Storm', nodes: ['storm_focus', 'storm_chain'] }
-      ]
-    },
-    {
-      id: 'assassin', name: 'Discipline of Shadow', branches: [
-        { id: 'shadow', name: 'Shadow', nodes: ['night_veil', 'shadowstep'] },
-        { id: 'venom', name: 'Venom', nodes: ['cruel_eye', 'venom_burst'] },
-        { id: 'execution', name: 'Execution', nodes: ['swift_death', 'death_mark'] }
-      ]
-    },
-    {
-      id: 'ranger', name: 'Discipline of the Wild', branches: [
-        { id: 'marksman', name: 'Marksman', nodes: ['steady_aim', 'piercing_shot'] },
-        { id: 'trapper', name: 'Traps', nodes: ['pathfinder', 'snare_trap'] },
-        { id: 'beast', name: 'Wild Heart', nodes: ['wild_heart', 'hawk_volley'] }
-      ]
-    }
-  ];
-
-  const TREE_BY_ID = {};
-  const BRANCH_BY_NODE = {};
-  TREES.forEach((tree) => {
-    TREE_BY_ID[tree.id] = tree;
-    tree.branches.forEach((branch) => {
-      branch.nodes.forEach((id) => { BRANCH_BY_NODE[id] = { tree, branch }; });
-    });
+  const ids = Object.keys(SPELLS);
+  const byId = {};
+  ids.forEach((id) => {
+    const s = SPELLS[id];
+    s.id = id;
+    s.scale = s.element === 'physical' ? 'physical' : 'magic';
+    s.mana = Math.max(4, Math.round(s.mana));
+    s.cd = Math.max(1.5, s.cd);
+    byId[id] = s;
   });
 
-  function node(id) {
-    const meta = NODES[id];
-    if (!meta) return null;
-    if (meta.kind === 'active') {
-      const s = SKILLS[id];
-      if (!s) return null;
-      return {
-        id, kind: 'active', cost: meta.cost, parent: meta.parent || null,
-        req: meta.req || {}, name: s.name, desc: s.desc, detail: s.detail,
-        icon: s.icon, mana: s.mana, cd: s.cd, skill: s
-      };
-    }
-    return Object.assign({}, meta, { kind: 'passive', req: meta.req || {} });
+  function list() { return ids.map((id) => byId[id]); }
+
+  function rank(state, id) {
+    const p = state && state.player;
+    if (!p || !p.spells) return 0;
+    return Math.max(0, Math.min(MAX_RANK, Math.round(p.spells[id] || 0)));
   }
 
-  function taught(state) {
+  function isOwned(state, id) { return rank(state, id) > 0; }
+
+  function power(state, sp) {
     const p = state && state.player;
-    if (!p.taught || !Array.isArray(p.taught)) p.taught = [];
-    return p.taught;
+    if (!p || !sp) return 0;
+    const attrs = ROL.attributes ? ROL.attributes.totals(state, false) : { str: 0, int: 0 };
+    const lvl = Math.max(1, p.level || 1);
+    const stat = sp.scale === 'physical' ? (attrs.str || 0) * 2.05 : (attrs.int || 0) * 2.3;
+    const r = rank(state, sp.id);
+    const base = 16 + lvl * 2.35 + stat;
+    /* A tempered codex sharpens its own spell only. Equipment rarity and
+       weapon upgrades never enter this number. */
+    const forged = ROL.forge ? ROL.forge.skillMods(state, sp.id).dmg : 1;
+    return Math.round(base * (1 + 0.14 * Math.max(0, r - 1)) * forged * 10) / 10;
+  }
+
+  /* Learning consumes a codex. A duplicate raises the rank instead of being
+     wasted, which keeps every drop meaningful deep into a chronicle. */
+  function learn(state, id) {
+    const sp = byId[id];
+    if (!sp) return { ok: false, reason: 'missing' };
+    const p = state.player;
+    p.spells = p.spells || {};
+    const cur = rank(state, id);
+    if (cur >= MAX_RANK) return { ok: false, reason: 'max', spell: sp };
+    p.spells[id] = cur + 1;
+    let slot = -1;
+    if (cur === 0) {
+      normalizeLoadout(state);
+      const at = p.loadout.indexOf(null);
+      if (at >= 0) { p.loadout[at] = id; slot = at; }
+    }
+    return { ok: true, spell: sp, rank: p.spells[id], fresh: cur === 0, slot };
+  }
+
+  function normalizeLoadout(state) {
+    const p = state && state.player;
+    if (!p) return [null, null, null, null];
+    if (!Array.isArray(p.loadout)) p.loadout = [null, null, null, null];
+    const out = p.loadout.slice(0, 4);
+    while (out.length < 4) out.push(null);
+    const seen = {};
+    p.loadout = out.map((id) => {
+      if (!id || seen[id] || !byId[id] || !isOwned(state, id)) return null;
+      seen[id] = true;
+      return id;
+    });
+    return p.loadout;
+  }
+
+  /* Every spell has a codex item so it can exist in the satchel like any
+     other drop. The codex is consumed on learning; a second copy raises rank. */
+  const TOME_TINT = {
+    fire: '#ff8a3c', frost: '#9fe3ff', storm: '#ffe066', shadow: '#a98bff',
+    physical: '#ffe3ad', light: '#ffe6a0', arcane: '#c9a6ff', poison: '#a8d86a'
+  };
+  if (ROL.items && ROL.items.register) {
+    ids.forEach((id) => {
+      const sp = SPELLS[id];
+      ROL.items.register({
+        id: 'tome_' + id,
+        name: sp.name + ' Codex',
+        kind: 'skill', rarity: sp.rarity, price: 40 + sp.tier * 45,
+        spell: id, tint: TOME_TINT[sp.element] || '#cfcabd',
+        desc: sp.detail,
+        stack: false
+      });
+    });
   }
 
   const skills = {
-    DB: SKILLS,
-    TREES,
-    list() { return Object.values(SKILLS).sort((a, b) => (a.level - b.level) || a.name.localeCompare(b.name)); },
-    commonList() { return Object.values(SKILLS).filter((s) => !NODES[s.id]).sort((a, b) => a.level - b.level); },
-    activeOwned(state) {
-      return this.list().filter((s) => this.isUnlocked(state, s.id));
+    DB: SPELLS,
+    SPELLS,
+    MAX_RANK,
+    RANK_LABEL,
+    list,
+    get(id) { return byId[id] || null; },
+    all() { return list(); },
+    byElement(el) { return list().filter((s) => s.element === el); },
+    byTier(t) { return list().filter((s) => s.tier === t); },
+    rank,
+    mastery(state, id) { return rank(state, id); },
+    isOwned,
+    isUnlocked(state, id) { return isOwned(state, id); },
+    owned(state) { return list().filter((s) => isOwned(state, s.id)); },
+    activeOwned(state) { return this.owned(state); },
+    power,
+    learn,
+    tomeId(id) { return 'tome_' + id; },
+    spellFromTome(itemId) { return itemId && itemId.indexOf('tome_') === 0 ? byId[itemId.slice(5)] : null; },
+    rarityForTier(tier) {
+      return ({ 1: 'common', 2: 'uncommon', 3: 'rare', 4: 'epic', 5: 'legendary' })[tier] || 'common';
     },
-    get(id) { return SKILLS[id] || null; },
-    tree(id) { return TREE_BY_ID[id] || null; },
-    branchOf(id) { return BRANCH_BY_NODE[id] || null; },
-    node,
-    isTree(id) { return !!(NODES[id] && NODES[id].kind === 'active'); },
-    isPassive(id) { return !!(NODES[id] && NODES[id].kind === 'passive'); },
-    unlocked(state) {
-      return this.list().filter((s) => this.isUnlocked(state, s.id));
-    },
-    isUnlocked(state, id) {
-      const known = taught(state);
-      if (known.includes(id)) return true;
-      const s = SKILLS[id];
-      if (!s) return false;
-      if (NODES[id]) return false;
-      return state.player.level >= s.level;
-    },
-    mastery(state, id) {
-      return (state.player.mastery && state.player.mastery[id]) || 0;
-    },
-    masteryCost(state, id) {
-      const rank = this.mastery(state, id);
-      if (rank >= 5) return null;
-      return 90 + rank * 70;
-    },
-    learnCost(state, id) {
-      const s = SKILLS[id];
-      if (!s || NODES[id]) return null;
-      return 120 + s.level * 45;
-    },
-    nextUnlock(state) {
-      const lvl = state.player.level;
-      return this.commonList().find((s) => s.level > lvl) || null;
-    },
-
-    skillSpent(state) {
-      return taught(state).reduce((sum, id) => {
-        const n = NODES[id];
-        return sum + (n ? n.cost : 0);
-      }, 0);
-    },
-    skillPoints(state) {
-      if (!state || !state.player) return 0;
-      return Math.max(0, Math.max(1, state.player.level || 1) - this.skillSpent(state));
-    },
-    skillTotal(state) {
-      return Math.max(1, state.player.level || 1);
-    },
-    requirements(state, id) {
-      const n = NODES[id];
-      if (!n || !n.req) return [];
-      const totals = ROL.attributes ? ROL.attributes.totals(state, true) : {};
-      return Object.keys(n.req).map((key) => ({
-        key, need: n.req[key], have: totals[key] || 0, met: (totals[key] || 0) >= n.req[key]
-      }));
-    },
-    canLearn(state, id) {
-      const n = NODES[id];
-      if (!n) return { ok: false, reason: 'missing' };
-      if (this.isUnlocked(state, id)) return { ok: false, reason: 'known' };
-      if (n.parent && !this.isUnlocked(state, n.parent)) return { ok: false, reason: 'prereq' };
-      if (this.skillPoints(state) < n.cost) return { ok: false, reason: 'points' };
-      const reqs = this.requirements(state, id);
-      if (reqs.some((r) => !r.met)) return { ok: false, reason: 'attr', reqs };
-      return { ok: true, reason: '' };
-    },
-    learn(state, id) {
-      const check = this.canLearn(state, id);
-      if (!check.ok) return check;
-      const list = taught(state);
-      list.push(id);
-      return { ok: true };
-    },
-    resetTree(state) {
-      const list = taught(state);
-      let removed = 0;
-      const keep = [];
-      list.forEach((id) => {
-        if (NODES[id]) {
-          removed += 1;
-          if (state.player.mastery) delete state.player.mastery[id];
-        } else keep.push(id);
-      });
-      state.player.taught = keep;
-      if (Array.isArray(state.player.loadout)) {
-        state.player.loadout = state.player.loadout.map((id) => (id && NODES[id] ? null : id));
-      }
-      return removed;
-    },
-    passiveMods(state) {
-      const out = { hpPct: 0, mpPct: 0, physicalPct: 0, magicPct: 0, defPct: 0, crit: 0, dodge: 0, speedPct: 0 };
-      const known = taught(state);
-      known.forEach((id) => {
-        const n = NODES[id];
-        if (!n || !n.passive) return;
-        Object.keys(n.passive).forEach((key) => {
-          out[key] = (out[key] || 0) + n.passive[key];
-        });
-      });
-      return out;
-    },
-
-    normalizeLoadout(state) {
-      const p = state && state.player;
-      if (!p) return [null, null, null, null];
-      if (!Array.isArray(p.loadout)) {
-        p.loadout = [null, null, null, null];
-        const owned = this.activeOwned(state).slice(0, 4);
-        owned.forEach((s, i) => { p.loadout[i] = s.id; });
-      }
-      // Older chronicles stored five quick slots. Keep the first four and
-      // discard only the surplus slot, so every learned art remains available
-      // in the trainer's selection.
-      const out = p.loadout.slice(0, 4);
-      while (out.length < 4) out.push(null);
-      const seen = {};
-      p.loadout = out.map((id) => {
-        if (!id || seen[id] || !this.get(id) || !this.isUnlocked(state, id)) return null;
-        seen[id] = true;
-        return id;
-      });
-      return p.loadout;
+    normalizeLoadout,
+    slot(state, index) {
+      const slots = normalizeLoadout(state);
+      const id = slots[index];
+      return id && isOwned(state, id) ? id : null;
     },
     setSlot(state, index, id) {
       const i = Number(index);
       if (!(i >= 0 && i < 4)) return false;
-      this.normalizeLoadout(state);
+      normalizeLoadout(state);
       if (id) {
-        if (!this.get(id) || !this.isUnlocked(state, id)) return false;
+        if (!byId[id] || !isOwned(state, id)) return false;
         state.player.loadout = state.player.loadout.map((x) => (x === id ? null : x));
       }
       state.player.loadout[i] = id || null;
       return true;
     },
     equipFree(state, id) {
-      if (!id || !this.get(id) || !this.isUnlocked(state, id)) return false;
-      const slots = this.normalizeLoadout(state);
+      if (!id || !byId[id] || !isOwned(state, id)) return false;
+      const slots = normalizeLoadout(state);
       if (slots.includes(id)) return true;
       const i = slots.indexOf(null);
       if (i < 0) return false;
       slots[i] = id;
       return true;
     },
-    slot(state, index) {
-      const slots = this.normalizeLoadout(state);
-      const id = slots[index];
-      return id && this.isUnlocked(state, id) ? id : null;
-    }
+    /* Passive tree mods are gone with the classes; the hook stays so old
+       saves and older callers still get a clean, empty answer. */
+    passiveMods() { return null; },
+    skillPoints() { return 0; },
+    resetTree() { return 0; }
   };
 
   ROL.skills = skills;
+  ROL.spells = skills;
 })();

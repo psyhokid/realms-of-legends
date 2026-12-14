@@ -11,6 +11,10 @@
       this.dead = false;
       this.facing = new Phaser.Math.Vector2(0, 1);
       this.attackCd = 0;
+      this.attackLock = 0;
+      this.attackAnim = null;
+      this.attacking = false;
+      this.attackToken = 0;
       this.dashCd = 0;
       this.dashT = 0;
       this.invuln = 0;
@@ -23,6 +27,8 @@
       this.regenT = 0;
       this.hpCarry = 0;
       this.mpCarry = 0;
+      this.shield = 0;
+      this.shieldUntil = 0;
 
       if (ROL.pixelart) ROL.pixelart.ensurePlayerAnims(scene);
       scene.add.existing(this);
@@ -45,6 +51,7 @@
     refreshStats() {
       this.stats = ROL.progress.stats(this.state);
       if (ROL.appearance) ROL.appearance.sync(this, this.state);
+      if (ROL.charfx) ROL.charfx.attachPlayer(this, this.state);
       const p = this.state.player;
       p.hp = Math.min(p.hp == null ? this.stats.maxHp : p.hp, this.stats.maxHp);
       p.mp = Math.min(p.mp == null ? this.stats.maxMp : p.mp, this.stats.maxMp);
@@ -61,9 +68,14 @@
     update(dt, moveVec) {
       if (this.dead) return;
       this.attackCd = Math.max(0, this.attackCd - dt);
+      this.attackLock = Math.max(0, this.attackLock - dt);
       this.dashCd = Math.max(0, this.dashCd - dt);
       this.invuln = Math.max(0, this.invuln - dt);
       this.ultCd = Math.max(0, this.ultCd - dt);
+      if (this.shield > 0 && this.shieldUntil && this.scene.time.now > this.shieldUntil) {
+        this.shield = 0;
+        this.shieldUntil = 0;
+      }
       this.potionCd = Math.max(0, this.potionCd - dt);
       Object.keys(this.skillsCd).forEach((k) => {
         this.skillsCd[k] = Math.max(0, this.skillsCd[k] - dt);
@@ -104,15 +116,17 @@
         this.facing.set(vx, vy).normalize();
         this.setVelocity(vx * this.speed, vy * this.speed);
         const ax = Math.abs(vx), ay = Math.abs(vy);
-        if (ax > ay * 1.15) {
-          this.playWalk('side');
-          this.setFlipX(vx < 0);
-        } else if (vy < 0) {
-          this.playWalk('up');
-          this.setFlipX(false);
-        } else {
-          this.playWalk('down');
-          this.setFlipX(false);
+        if (this.attackLock <= 0) {
+          if (ax > ay * 1.15) {
+            this.playWalk('side');
+            this.setFlipX(vx < 0);
+          } else if (vy < 0) {
+            this.playWalk('up');
+            this.setFlipX(false);
+          } else {
+            this.playWalk('down');
+            this.setFlipX(false);
+          }
         }
         this.bob += dt * 11;
         this.setScale(1, 1 + Math.sin(this.bob) * 0.018);
@@ -120,7 +134,7 @@
         this.setVelocity(0, 0);
         this.bob = 0;
         this.setScale(1, 1);
-        this.idlePose();
+        if (this.attackLock <= 0) this.idlePose();
       }
 
       this.setDepth(this.y + 36);
@@ -134,9 +148,11 @@
       }
       if (this.invuln > 0) this.setAlpha(0.72 + Math.sin(this.scene.time.now * 0.04) * 0.18);
       else this.setAlpha(1);
+      if (ROL.charfx) ROL.charfx.updatePlayer(this, dt);
     }
 
     playWalk(dir) {
+      this.idleDir = dir;
       const sig = this.lookSig || '';
       const key = sig ? 'hw_' + sig + '_' + dir : 'walk_' + dir;
       if (this.anims && this.scene.anims.exists(key)) {
@@ -148,8 +164,17 @@
     }
 
     idlePose() {
+      const sig = this.lookSig || '';
+      const dir = this.idleDir || 'down';
+      const anim = sig ? 'hi_' + sig + '_' + dir : '';
+      if (this.anims && anim && this.scene.anims.exists(anim)) {
+        if (!this.anims.currentAnim || this.anims.currentAnim.key !== anim || !this.anims.isPlaying) {
+          this.play(anim, true);
+        }
+        return;
+      }
       if (this.anims && this.anims.isPlaying) this.anims.stop();
-      const tex = this.lookSig ? 'h_' + this.lookSig + '_down_0' : 'p_down_0';
+      const tex = sig ? 'h_' + sig + '_' + dir + '_0' : 'p_' + dir + '_0';
       if (this.texture.key !== tex) this.setTexture(tex);
     }
 
@@ -171,7 +196,8 @@
       if (this.dead || this.attackCd > 0) return false;
       /* The weapon in hand decides how the basic attack works. There are no
          classes any more: pick up a bow and you shoot, pick up a staff and you
-         throw arcane bolts, pick up daggers and you strike twice as fast. */
+         throw arcane bolts, pick up daggers and you strike twice as fast.
+         Damage lands on the animation's contact frame, not on the key press. */
       const style = ROL.items.equippedStyle(this.state);
       const ranged = !!style.ranged;
       this.attackCd = style.cd / (this.stats.attackSpeed || 1);
@@ -179,27 +205,16 @@
       const angle = Math.atan2(dir.y, dir.x);
       const scale = style.scale === 'magic' ? 'magic' : 'physical';
       const power = scale === 'magic' ? this.stats.magicPower : this.stats.physicalPower;
-      const bonus = scale === 'magic' ? (this.stats.magicBonus || 0) : (this.stats.physicalBonus || 0);
-      const dmg = power * (0.95 + Math.random() * 0.18) * (1 + bonus) * (style.mult || 1);
+      const dmg = power * (0.95 + Math.random() * 0.18) * (style.mult || 1);
       const crit = Math.random() < this.stats.crit;
-      const info = ROL.damage.info(style.dmgType || scale);
-
-      if (ranged) {
-        this.scene.spawnPlayerProjectile(
-          this.x + dir.x * 20, this.y + 4 + dir.y * 20, angle,
-          dmg * (crit ? 1.85 : 1),
-          { speed: style.speed || 760, type: style.dmgType || 'physical', crit, tint: style.tint || info.spark, pierce: this.stats.armorPen || 0 }
-        );
-        this.scene.emitBurstAt(this.x + dir.x * 18, this.y + 4 + dir.y * 18, style.tint || info.spark, 4);
-      } else {
-        this.swingSide *= -1;
-        const reach = style.reach || 34;
-        this.scene.playerSlash(this.x, this.y + 8, angle, this.swingSide);
-        const cx = this.x + dir.x * reach;
-        const cy = this.y + 8 + dir.y * (reach - 4);
-        this.scene.hitEnemiesInCircle(cx, cy, style.arc || 46, dmg * (crit ? 1.85 : 1), { crit, type: 'physical', fromX: this.x, fromY: this.y, pierce: this.stats.armorPen || 0 });
+      this.swingSide *= -1;
+      const anim = ROL.appearance && ROL.appearance.playAttack
+        ? ROL.appearance.playAttack(this, style, dir)
+        : null;
+      if (anim) this.attackCd = Math.max(this.attackCd, anim.duration / 1000 * 0.72);
+      if (this.scene.weaponAttack) {
+        this.scene.weaponAttack(this, style, dir, angle, dmg, crit, anim);
       }
-      this.scene.audio.sfx('swing');
       return true;
     }
 
@@ -224,8 +239,23 @@
         this.scene.audio.sfx('dodge');
         return 0;
       }
-      const dmg = Math.max(1, Math.round(amount - this.stats.def * 0.55));
+      let incoming = amount;
+      if (this.shield > 0) {
+        const absorbed = Math.min(this.shield, incoming);
+        this.shield -= absorbed;
+        incoming -= absorbed;
+        if (absorbed > 0 && this.scene.spawnDamageText) {
+          this.scene.spawnDamageText(this.x, this.y - 52, 0, { color: '#bdefff', label: 'Blocked ' + Math.round(absorbed) });
+        }
+        if (incoming <= 0) {
+          this.invuln = 0.35;
+          this.scene.emitBurstAt(this.x, this.y + 6, 0xbdefff, 8);
+          return 0;
+        }
+      }
+      const dmg = Math.max(1, Math.round(incoming - this.stats.def * 0.55));
       this.hp -= dmg;
+      if (ROL.statbook) ROL.statbook.taken(this.scene, dmg);
       this.invuln = 0.55;
       this.setTint(0xff7a6a);
       this.scene.time.delayedCall(180, () => { if (this.active) this.clearTint(); });

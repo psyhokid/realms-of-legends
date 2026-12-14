@@ -35,6 +35,14 @@
     'Language': 'Язык',
     'Erase this chronicle and start over? This cannot be undone.': 'Стереть эту хронику и начать заново? Это нельзя отменить.',
     'Start a new chronicle? Your current progress will be overwritten.': 'Начать новую хронику? Текущий прогресс будет потерян.',
+    'Wider realms await': 'Впереди — просторные земли',
+    'Turn your phone sideways': 'Поверните телефон горизонтально',
+    'The dungeons, corridors and skill bar are built for a landscape view. Rotate the phone, or let the game request it for you.':
+      'Подземелья, коридоры и панель навыков рассчитаны на горизонтальный экран. Поверните телефон или разрешите игре сделать это.',
+    'Open landscape': 'Открыть горизонтально',
+    'Play in portrait': 'Играть вертикально',
+    'Screen orientation': 'Ориентация экрана',
+    'Landscape': 'Горизонтально',
 
     /* ------- class selection ------- */
     'Choose your path': 'Выберите свой путь',
@@ -331,12 +339,28 @@
     'The Ashen Reach': 'Пепельные пределы',
     'Frostvein Peaks': 'Морозные пики',
     'The Sundered Sky': 'Расколотое небо',
+    'The Drowned Abbey': 'Затонувшее аббатство',
+    'Whisperwood Marsh': 'Болота Шёпотного Леса',
+    'The bells still ring beneath the black water.': 'Колокола всё ещё звонят под чёрной водой.',
+    'An abbey sank into the marsh with its congregation still inside. Cold water fills every nave, and a pale figure walks the flooded choir stalls ringing a bell that no living hand touches. The sisters below have kept their vigil far too long.':
+      'Аббатство затонуло в болоте вместе с прихожанами. Холодная вода залила каждый неф, и бледная фигура ходит по затопленным хорам, звоня в колокол, к которому не прикасается ни одна живая рука. Сёстры внизу слишком долго несут свою стражу.',
+    'The Obsidian Pit': 'Обсидиановая яма',
+    'A wound in the waste that breathes hot glass.': 'Рана в пустоши, дышащая горячим стеклом.',
+    'The pit was dug by no mortal hand. Black glass lines its walls in sheets, and something made of the same stone moves at the bottom with the patience of a landslide. Every step down is a step into a furnace that has been waiting to close.':
+      'Яму вырыла не рука смертного. Чёрное стекло покрывает её стены листами, и нечто из того же камня движется на дне с терпением оползня. Каждый шаг вниз — шаг в печь, которая ждала, чтобы сомкнуться.',
+    'The Mirror Sanctum': 'Зеркальное святилище',
+    'Every reflection here has its own intentions.': 'У каждого отражения здесь свои намерения.',
+    'A sanctum of black mirrors hangs at the edge of the void, and none of the reflections agree on who is standing before them. Their queen wears a hundred faces and offers each visitor the one they most want to see. Break the glass before it learns your name.':
+      'Святилище чёрных зеркал висит на краю пустоты, и ни одно отражение не согласно с тем, кто стоит перед ним. Их королева носит сотню лиц и предлагает каждому то, что он больше всего хочет увидеть. Разбейте стекло, пока оно не узнало ваше имя.',
     'The Ancient Warden': 'Древний страж',
     'The Dead King': 'Король мёртвых',
     'The Frost Lord': 'Повелитель мороза',
     'The Ashen Dragon': 'Пепельный дракон',
     'The Abyss Keeper': 'Хранитель бездны',
     'The Fallen God': 'Павший бог',
+    'The Tidebound Abbess': 'Привязанная к приливу аббатиса',
+    'The Obsidian Colossus': 'Обсидиановый колосс',
+    'The Mirror Queen': 'Зеркальная королева',
     'Defeat the Ancient Warden first': 'Сначала победите Древнего стража',
     'Defeat the Dead King first': 'Сначала победите Короля мёртвых',
     'Defeat the Frost Lord first': 'Сначала победите Повелителя мороза',
@@ -345,6 +369,9 @@
     'The gate remembers every place you have bled in. Six doors hang in its light — some open, some still waiting for a name. Nothing opens until you choose it, and nothing follows you in.':
       'Врата помнят каждое место, где вы пролили кровь. Шесть дверей висят в их свете — одни открыты, другие всё ещё ждут своего имени. Ничто не откроется, пока вы не выберете, и ничто не пойдёт за вами следом.',
     'Six thresholds, one choice': 'Шесть порогов, один выбор',
+    '9 thresholds, one choice': 'Девять порогов, один выбор',
+    'The gate remembers every place you have bled in. 9 doors hang in its light — some open, some still waiting for a name. Nothing opens until you choose it, and nothing follows you in.':
+      'Врата помнят каждое место, где вы пролили кровь. Девять дверей висят в их свете — одни открыты, другие всё ещё ждут своего имени. Ничто не откроется, пока вы не выберете, и ничто не пойдёт за вами следом.',
     'Foes': 'Противники',
     'Recommended level': 'Рекомендуемый уровень',
     'Main foes': 'Основные противники',
@@ -948,11 +975,17 @@
 
   const SKIP_TAGS = { SCRIPT: 1, STYLE: 1, CODE: 1, PRE: 1, TEXTAREA: 1 };
 
+  function inRaw(node) {
+    let el = node && (node.nodeType === 1 ? node : node.parentElement);
+    return !!(el && el.closest && el.closest('[data-rol-raw]'));
+  }
+
   function translateElement(root) {
     if (!root) return;
     if (root.nodeType === 3) { translateTextNode(root); return; }
     if (root.nodeType !== 1) return;
     if (SKIP_TAGS[root.tagName]) return;
+    if (root.closest && root.closest('[data-rol-raw]')) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
     let n = walker.nextNode();
     const list = [];
@@ -967,6 +1000,7 @@
   function translateTextNode(node) {
     if (!node || !node.parentNode || SKIP_TAGS[node.parentNode.tagName]) return;
     if (node.__rolSkip) return;
+    if (inRaw(node)) return;
     const value = node.nodeValue;
     if (!value || !value.trim()) return;
     let rec = tracked.get(node);
@@ -1024,6 +1058,10 @@
 
   ROL.lang = {
     t,
+    extend(extra) {
+      if (!extra) return;
+      Object.keys(extra).forEach((k) => { RU[k] = extra[k]; });
+    },
     get current() { return lang; },
     set: setLang,
     refresh,
